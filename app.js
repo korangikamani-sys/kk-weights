@@ -1077,7 +1077,7 @@ function social(){
 /* ================= ADMIN ================= */
 let XL = null;
 async function loadXLSX(){if (XL) return XL; await new Promise((res, rej) => {const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s)}); return XL = window.XLSX}
-function admin(){online(); rpList(); appForm(); oemAdmin(); files(); ads(); staff(); fix(); socForm(); fvList(); nForm(); $('#adSec').value = settings.splash.seconds || 5}
+function admin(){azForm().catch(() => {}); online(); rpList(); appForm(); oemAdmin(); files(); ads(); staff(); fix(); socForm(); fvList(); nForm(); $('#adSec').value = settings.splash.seconds || 5}
 
 /* 1. reports */
 async function files(){
@@ -1869,6 +1869,23 @@ function scDraw(){
   } else el.querySelectorAll('.sc-fd[data-fo]').forEach(d => d.onclick = () => scDetail(d.dataset.fo));
 }
 addEventListener('keydown', e => {if (e.key === 'Escape'){if ($('#scStk') && $('#scStk').classList.contains('on')) scStkClose(); else if ($('#scSheet') && $('#scSheet').classList.contains('on')) scDClose()}});
+
+
+/* ---------- Admin: Azure "Asad" awaaz key ---------- */
+async function azForm(){
+  const r = await sb.rpc('admin_secret_status'); const d = r.data || {};
+  $('#azStat').innerHTML = d.azure_key ? `<span class="ok">✓ Azure awaaz ON — ${esc(d.azure_voice || 'ur-PK-AsadNeural')} (${esc(d.azure_region || '')})</span>` : '<span class="bad">Azure key abhi nahi lagi — Gemini / phone awaaz chal rahi hai</span>';
+  if (d.azure_region) $('#azReg').value = d.azure_region;
+}
+if ($('#azSave')) $('#azSave').onclick = async () => {
+  const k = $('#azKey').value.trim(), m = $('#azMsg'); m.textContent = 'Save ho raha hai…';
+  try {
+    if (k){const r1 = await sb.rpc('admin_set_secret', {n:'AZURE_SPEECH_KEY', v:k}); if (r1.error) throw r1.error}
+    const r2 = await sb.rpc('admin_set_secret', {n:'AZURE_SPEECH_REGION', v:$('#azReg').value}); if (r2.error) throw r2.error;
+    $('#azKey').value = ''; m.innerHTML = '<span class="ok">Save ho gaya ✓ — 1 minute mein nayi awaaz lag jayegi. "Awaaz suno" se check karein.</span>'; kTTSoff = 0; kTTSc.clear(); azForm();
+  } catch (e){m.innerHTML = `<span class="bad">${esc(e.message)}</span>`}
+};
+if ($('#azTest')) $('#azTest').onclick = () => {kTTSoff = 0; kTTSc.clear(); kSpeak('Assalam o Alaikum. Mazda front 70 by 8, 10 patti — ek kamani 36.4 kilo. Korangi Kamani mein khush aamdeed.')};
 
 /* ---------- boot ---------- */
 lang();

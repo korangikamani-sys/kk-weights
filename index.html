@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="KK 2.0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=39">
+<link rel="stylesheet" href="style.css?v=40">
 </head>
 <body>
 
@@ -242,6 +242,15 @@
         <div class="pbtns" style="margin-top:12px"><button class="btn ghost" id="nOff">Notice band karo</button><button class="btn" id="nSave">Notice chalao</button></div>
         <div class="note" id="nMsg"></div>
       </div>
+      <div class="card wide" id="azCard">
+        <h3>8. 🔊 AI awaaz — Pakistani mardana (Azure "Asad")</h3>
+        <p class="hint">Microsoft Azure ki asli Pakistani Urdu mardana awaaz. Azure portal se <b>Speech service</b> ki <b>KEY 1</b> aur <b>Region</b> yahan daalein — key sirf server par save hoti hai, kisi ko nazar nahi aati. Khali chhor kar Save karein to Azure band ho jayega.</p>
+        <div class="note" id="azStat"></div>
+        <div class="f" style="margin-top:10px"><div><label>Azure Speech KEY 1</label><input id="azKey" type="password" autocomplete="off" placeholder="yahan paste karein"></div>
+          <div><label>Region (Location)</label><select id="azReg"><option value="centralindia">Central India</option><option value="southindia">South India</option><option value="westindia">West India</option><option value="uaenorth">UAE North</option><option value="southeastasia">Southeast Asia</option><option value="eastasia">East Asia</option><option value="eastus">East US</option><option value="westus2">West US 2</option><option value="westeurope">West Europe</option><option value="northeurope">North Europe</option><option value="uksouth">UK South</option></select></div></div>
+        <div class="pbtns" style="margin-top:12px"><button class="btn ghost" id="azTest" type="button">▶ Awaaz suno</button><button class="btn" id="azSave" type="button">Save karo</button></div>
+        <div class="note" id="azMsg"></div>
+      </div>
       <div class="card">
         <h3>5. Social links</h3>
         <p class="hint">App ke neeche icons ban jayenge.</p>
@@ -293,9 +302,9 @@
 <div id="printArea" aria-hidden="true"></div>
 <div class="toast" id="toast"></div>
 
-<script src="config.js?v=39"></script>
-<script src="kkparse.js?v=39"></script>
+<script src="config.js?v=40"></script>
+<script src="kkparse.js?v=40"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="app.js?v=39"></script>
+<script src="app.js?v=40"></script>
 </body>
 </html>
