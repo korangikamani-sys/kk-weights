@@ -85,7 +85,7 @@ function setLogo(url){
 }
 setLogo(st.get('logo', ''));
 async function showAd(){
-  const ads = (await sb.from('ads').select('*').eq('active', true).order('sort')).data || [];
+  const ads = ((await sb.from('ads').select('*').eq('active', true).order('sort')).data || []).filter(x => !/^\[old\]/i.test(x.title || ''));
   if (!ads.length) return;
   let i = st.get('adi', 0) % ads.length; st.set('adi', i + 1);
   const a = ads[i], sec = Math.max(2, +(settings.splash.seconds || 5)), box = $('#ad');
