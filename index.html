@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="KK 2.0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=45">
+<link rel="stylesheet" href="style.css?v=46">
 </head>
 <body>
 
@@ -312,16 +312,21 @@
 <div class="toast" id="toast"></div>
 
 <script>
-/* bachao: agar app ki file load/parse na ho to splash par atka na rahe */
-(function(){var errs=[];window.addEventListener('error',function(e){errs.push((e.message||'')+'')});
-setTimeout(function(){var sp=document.getElementById('splash');if(!sp||sp.classList.contains('hide'))return;
-var b=document.createElement('div');b.style.cssText='position:fixed;left:16px;right:16px;bottom:40px;z-index:9999;background:#111;color:#fff;border-radius:16px;padding:16px;font:15px/1.4 system-ui;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4)';
-b.innerHTML='App khulne mein der ho rahi hai.<br><button style="margin-top:10px;background:#d4161c;color:#fff;border:0;border-radius:12px;padding:12px 22px;font-weight:700;font-size:15px" onclick="(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations?navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister()})}):Promise.resolve()).then(function(){if(window.caches)return caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))})}).finally(function(){location.reload()})">↻ Dobara kholo</button>';
-document.body.appendChild(b)},15000)})();
+/* bachao: app white/atki ho to purani copy saaf karke khud dobara kholo, phir bhi na chale to error dikhao */
+(function(){var errs=[];window.addEventListener('error',function(e){errs.push((e.message||'')+'')});window.addEventListener('unhandledrejection',function(e){try{errs.push('P: '+((e.reason&&e.reason.message)||e.reason))}catch(x){}});
+function clean(){return (navigator.serviceWorker&&navigator.serviceWorker.getRegistrations?navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister()})}):Promise.resolve()).then(function(){if(window.caches)return caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))})}).catch(function(){})}
+window.kkClean=function(){clean().then(function(){location.replace(location.pathname+'?r='+Date.now())})};
+function vis(id){var e=document.getElementById(id);return !!(e&&!e.classList.contains('hide')&&e.offsetHeight>0)}
+function stuck(){if(vis('login'))return false;if(vis('app')){var v=document.querySelector('#app .view.on');return !(v&&v.offsetHeight>0)}return true}
+setTimeout(function(){if(!stuck())return;var k='kkHeal',t=+(localStorage.getItem(k)||0);
+if(Date.now()-t>5*60*1000){localStorage.setItem(k,Date.now());window.kkClean();return}
+var b=document.createElement('div');b.style.cssText='position:fixed;left:16px;right:16px;bottom:40px;z-index:99999;background:#111;color:#fff;border-radius:16px;padding:16px;font:15px/1.4 system-ui;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4)';
+b.innerHTML='App khulne mein masla aa raha hai.<br><small style="opacity:.7;word-break:break-word">'+(errs.slice(0,3).join(' | ').replace(/</g,'&lt;')||'koi error nahi')+'</small><br><button style="margin-top:10px;background:#d4161c;color:#fff;border:0;border-radius:12px;padding:12px 22px;font-weight:700;font-size:15px" onclick="window.kkClean()">↻ Dobara kholo</button>';
+document.body.appendChild(b)},12000)})();
 </script>
-<script src="config.js?v=45"></script>
-<script src="kkparse.js?v=45"></script>
+<script src="config.js?v=46"></script>
+<script src="kkparse.js?v=46"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="app.js?v=45"></script>
+<script src="app.js?v=46"></script>
 </body>
 </html>
