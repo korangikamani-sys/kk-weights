@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="KK 2.0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=42">
+<link rel="stylesheet" href="style.css?v=45">
 </head>
 <body>
 
@@ -34,6 +34,7 @@
     <label class="tx" data-t="pass"></label><input id="lgPass" type="password" autocomplete="current-password" required minlength="6">
     <div class="err tx" id="lgErr"></div>
     <button class="btn full tx" id="lgBtn" type="submit"></button>
+    <button class="btn ghost full tx" id="lgGuest" type="button" style="margin-top:10px">👤 Guest login</button>
   </form>
 </section>
 
@@ -167,6 +168,13 @@
         <div class="note" id="onlSum"></div>
         <button class="mini" id="onlR" style="color:var(--ink);margin-top:8px">↻ Refresh</button>
         <div class="scroll"><table class="tbl" id="onl"></table></div>
+      </div>
+      <div class="card wide">
+        <h3>Guest login</h3>
+        <p class="hint">Guest sirf weights dekh sakta hai (chat, OEM, supply chain, settings nahi). Login par apna naam likhta hai — neeche dekhein kaun, kab aaya aur kab gaya.</p>
+        <div id="gsBox" class="note">…</div>
+        <button class="mini" id="gsR" style="color:var(--ink);margin-top:8px">↻ Refresh</button>
+        <div class="scroll"><table class="tbl" id="gsLog"></table></div>
       </div>
       <div class="card wide">
         <h3>Problem reports <span class="rpc" id="rpCount"></span></h3>
@@ -311,9 +319,9 @@ var b=document.createElement('div');b.style.cssText='position:fixed;left:16px;ri
 b.innerHTML='App khulne mein der ho rahi hai.<br><button style="margin-top:10px;background:#d4161c;color:#fff;border:0;border-radius:12px;padding:12px 22px;font-weight:700;font-size:15px" onclick="(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations?navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister()})}):Promise.resolve()).then(function(){if(window.caches)return caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))})}).finally(function(){location.reload()})">↻ Dobara kholo</button>';
 document.body.appendChild(b)},15000)})();
 </script>
-<script src="config.js?v=42"></script>
-<script src="kkparse.js?v=42"></script>
+<script src="config.js?v=45"></script>
+<script src="kkparse.js?v=45"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="app.js?v=42"></script>
+<script src="app.js?v=45"></script>
 </body>
 </html>
