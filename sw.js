@@ -1,5 +1,5 @@
 /* App shell cache — change V on every update so phones get the new version */
-const V='kk-v46',SHELL=['./','./index.html','./style.css','./app.js','./kkparse.js','./config.js','./manifest.json','./icon-192.png','./icon-512.png','./icon-maskable.png','./apple-touch-icon.png','./logo-black.png','./logo-white.png','./logo-base.png','./logo-red.png'];
+const V='kk-v47',SHELL=['./','./index.html','./style.css','./app.js','./kkparse.js','./config.js','./manifest.json','./icon-192.png','./icon-512.png','./icon-maskable.png','./apple-touch-icon.png','./logo-black.png','./logo-white.png','./logo-base.png','./logo-red.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))));self.clients.claim()});
 self.addEventListener('fetch',e=>{
