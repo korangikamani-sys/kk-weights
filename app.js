@@ -124,7 +124,7 @@ $('#lgForm').onsubmit = async e => {
   } catch (err){$('#lgErr').textContent = err.message || String(err)}
   $('#lgBtn').disabled = false; try {loginText()} catch (x){$('#lgBtn').textContent = 'Login'}
 };
-$('#logout').onclick = async () => {await guestLog('Logout').catch(() => {}); st.set('gname', ''); document.body.classList.remove('guest'); try {if (scRT){sb.removeChannel(scRT); scRT = null} scLoaded = 0} catch (e){} await sb.auth.signOut(); me = null; $('#fab').classList.add('hide'); $('#vfab').classList.add('hide'); $('#ntc').classList.add('hide'); P = []; chConv = null; CI = {}; adminUnlock = 0; oemUnlock = 0; OEM = []; tvStop(); loginText(); $('#lgErr').textContent = ''; $('#app').classList.add('hide'); $('#login').classList.remove('hide')};
+$('#logout').onclick = async () => {try {if (scRT){sb.removeChannel(scRT); scRT = null} scLoaded = 0} catch (e){} await sb.auth.signOut(); me = null; $('#fab').classList.add('hide'); $('#vfab').classList.add('hide'); $('#ntc').classList.add('hide'); P = []; chConv = null; CI = {}; adminUnlock = 0; oemUnlock = 0; OEM = []; tvStop(); loginText(); $('#lgErr').textContent = ''; $('#app').classList.add('hide'); $('#login').classList.remove('hide')};
 
 /* admin area asks for the password again (valid 20 minutes) */
 function gate(gh, gp){
@@ -148,8 +148,8 @@ async function enter(withAd, goAdmin){
   const {data:{session}} = await kkTimeout(sb.auth.getSession(), 15000, 'Server se connect nahi hua — internet check karein');
   if (!session){hideSplash(); $('#login').classList.remove('hide'); return}
   const pr = await sb.from('profiles').select('*').eq('id', session.user.id).single();
-  if (!pr.data || !pr.data.active){const g = pr.data && pr.data.username === CFG.GUEST_USER; await sb.auth.signOut(); hideSplash(); $('#login').classList.remove('hide'); $('#lgErr').textContent = g ? GUEST_OFF : t('off'); return}
-  me = pr.data; if (isGuest()){const gn = st.get('gname', ''); if (!gn){await sb.auth.signOut(); me = null; hideSplash(); $('#login').classList.remove('hide'); return} me.full_name = gn + ' (Guest)'} document.body.classList.toggle('guest', isGuest()); ping(true);
+  if (!pr.data || !pr.data.active){await sb.auth.signOut(); hideSplash(); $('#login').classList.remove('hide'); $('#lgErr').textContent = t('off'); return}
+  me = pr.data; ping(true);
   const sres = await sb.from('settings').select('*');
   for (const r of sres.data || []) settings[r.k] = r.v;
   applyApp();
@@ -159,7 +159,7 @@ async function enter(withAd, goAdmin){
   $('#app').classList.remove('hide');
   $$('.adm-only').forEach(e => e.classList.toggle('hide', me.role !== 'admin')); $('#vfab').classList.remove('hide');
   savePL(); social(); notice(true); lang(); const v0 = goAdmin ? 'a' : st.get('view', 'w'), ph = matchMedia('(max-width: 760px)').matches; view('h'); if (goAdmin) view('a'); if (!hiddenV('sc')) setTimeout(() => scLoad(true).catch(() => {}), 1500); setTimeout(() => tourStart(false), 2500); setTimeout(() => micPrompt(false).catch(() => {}), 4000); {const qv = new URLSearchParams(location.search).get('view'); if (qv && !goAdmin){history.replaceState(null, '', location.pathname); view(qv)}}
-  load(); if (!isGuest()) chatLoad();
+  load(); chatLoad();
 }
 
 /* ---------- products ---------- */
@@ -1081,7 +1081,7 @@ function social(){
 /* ================= ADMIN ================= */
 let XL = null;
 async function loadXLSX(){if (XL) return XL; await new Promise((res, rej) => {const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s)}); return XL = window.XLSX}
-function admin(){azForm().catch(() => {}); online(); guestAdmin().catch(() => {}); rpList(); appForm(); oemAdmin(); files(); ads(); staff(); fix(); socForm(); fvList(); nForm(); $('#adSec').value = settings.splash.seconds || 5}
+function admin(){azForm().catch(() => {}); online(); rpList(); appForm(); oemAdmin(); files(); ads(); staff(); fix(); socForm(); fvList(); nForm(); $('#adSec').value = settings.splash.seconds || 5}
 
 /* 1. reports */
 async function files(){
@@ -1307,8 +1307,7 @@ Object.assign(T.hi, {rp:'Problem batayein', rph:'Kya masla hai likhein — admin
 Object.assign(T.ur, {rp:'مسئلہ بتائیں', rph:'کیا مسئلہ ہے لکھیں — ایڈمن تک پہنچ جائے گا', rk_weight:'غلط وزن', rk_app:'ایپ کا مسئلہ', rk_idea:'مشورہ', rk_other:'کچھ اور', rpprod:'پروڈکٹ (اگر ہو)', rpmsg:'مسئلہ یہاں لکھیں…', rpsend:'رپورٹ بھیجیں', rpok:'شکریہ! رپورٹ ایڈمن تک پہنچ گئی', rpwrong:'وزن غلط ہے؟ بتائیں', rpempty:'تھوڑا سا لکھ دیں'});
 const APPV = [['r', 't6'], ['l', 't7'], ['p', 't2'], ['f', 't3'], ['v', 't5'], ['o', 't8'], ['sc', 'scn'], ['s1', 's1'], ['s2', 's2'], ['s3', 's3']];
 const app = () => settings.app_new || settings.app || {};
-const GUESTX = new Set(['c', 'o', 'sc', 'a', 's1', 's2', 's3']);
-const hiddenV = v => (isGuest() && GUESTX.has(v)) || !!((app().hide || {})[v]);
+const hiddenV = v => !!((app().hide || {})[v]);
 function applyApp(){
   const A = app(), r = document.documentElement, hd = A.hide || {};
   if (A.accent && /^#[0-9a-f]{6}$/i.test(A.accent)){r.style.setProperty('--red', A.accent); r.style.setProperty('--grad', `linear-gradient(135deg, ${A.accent}, color-mix(in srgb, ${A.accent} 72%, #000))`)}
@@ -1348,7 +1347,7 @@ $('#drReport').onclick = () => reportOpen('');
 /* admin: problem reports */
 async function rpList(){
   const box = $('#rpList'); if (!box) return;
-  const r = await sb.from('problem_reports').select('*').neq('kind', 'guest').order('created_at', {ascending:false}).limit(100);
+  const r = await sb.from('problem_reports').select('*').order('created_at', {ascending:false}).limit(100);
   const d = r.data || [], open = d.filter(x => x.status === 'open').length;
   $('#rpCount').textContent = open ? open + ' open' : '';
   box.innerHTML = d.length ? d.map(x => `<div class="rpi${x.status === 'done' ? ' done' : ''}"><div class="rpt"><span class="rpb k-${esc(x.kind)}">${esc(T.hi['rk_' + x.kind] || x.kind)}</span><b>${esc(x.username || '')}</b><small>${esc(ago(x.created_at))}${x.device ? ' · ' + esc(x.device) : ''}</small></div>${x.product ? `<div class="rpp">${esc(x.product)}</div>` : ''}<p>${esc(x.message)}</p><div class="rpa"><button class="mini" data-rd="${x.id}" data-s="${x.status}" style="color:var(--ink)">${x.status === 'done' ? '↺ Dobara kholo' : '✓ Hal ho gaya'}</button><button class="mini" data-rx="${x.id}">Delete</button></div></div>`).join('') : '<p class="note">Abhi koi report nahi aayi.</p>';
@@ -1908,7 +1907,6 @@ if ($('#azTest')) $('#azTest').onclick = () => {kTTSoff = 0; kTTSc.clear(); kSpe
     [/Facebook videos/i, '📺', 'KK TV videos', 'facebook video reel tv', 9],
     [/Social links/i, '🌐', 'Social links', 'facebook instagram youtube tiktok whatsapp website link', 10],
     [/Active users/i, '🟢', 'Active users', 'online active kaun chala raha', 11],
-    [/Guest login/i, '👤', 'Guest login', 'guest mehman login naam on off band chalu', 11.5],
     [/Problem reports/i, '⚠️', 'Problem reports', 'masla problem report shikayat', 12]];
   const cards = [...adm.children].filter(c => c.classList.contains('card'));
   cards.forEach(c => {
@@ -1982,63 +1980,3 @@ setTimeout(() => {const sp = $('#splash'); if (sp && !sp.classList.contains('hid
 if ('serviceWorker' in navigator && !window.KK_MOCK){navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r => {try {r.update()} catch (e){} }).catch(() => {});
 }
 }
-
-
-/* ---------- v43: Guest login (sirf weights dekhe, naam ke saath, admin on/off) ---------- */
-function isGuest(){return !!(me && me.username === CFG.GUEST_USER)}
-const GUEST_OFF = 'Guest login abhi band hai — admin se kahein.';
-async function guestLog(what){
-  if (!isGuest()) return;
-  await sb.from('problem_reports').insert({kind:'guest', status:'done', message:what, username:st.get('gname', '') || 'Guest', device:devName()});
-}
-function guestTmp(){return window.KK_MOCK ? window.KK_MOCK.tempClient() : supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {auth:{persistSession:false, autoRefreshToken:false, storageKey:'kk-tmp'}})}
-if ($('#lgGuest')) $('#lgGuest').onclick = () => {
-  $('#sheet').innerHTML = `<form class="gate" id="gsF"><div class="lock" style="font-size:24px">👤</div><h2 class="tx">Guest login</h2><p class="tx">Apna naam likhein — phir aap sab kamaniyon ke weights dekh sakte hain.</p>
-    <label class="tx">Aap ka naam</label><input id="gsN" autocomplete="name" required minlength="2" maxlength="40" value="${esc(st.get('gname', ''))}"><div class="err bad tx" id="gsE" style="min-height:24px;margin:8px 0"></div>
-    <div style="display:flex;gap:10px"><button type="button" class="btn ghost" id="gsC" style="flex:1">✕</button><button class="btn" id="gsGo" style="flex:2">Login</button></div></form>`;
-  $('#ov').classList.add('on'); setTimeout(() => $('#gsN').focus(), 50);
-  $('#gsC').onclick = () => $('#ov').classList.remove('on');
-  $('#gsF').onsubmit = async e => {
-    e.preventDefault(); const name = $('#gsN').value.trim().replace(/\s+/g, ' ');
-    if (name.length < 2){$('#gsE').textContent = 'Apna naam likhein'; return}
-    $('#gsGo').disabled = true; $('#gsGo').textContent = '…';
-    try {
-      const email = toEmail(CFG.GUEST_USER);
-      const r = await kkTimeout(sb.auth.signInWithPassword({email, password:CFG.GUEST_PASS}), 20000, 'Server jawab nahi de raha — internet check karein');
-      if (r.error){
-        if (/fetch|network/i.test(r.error.message || '')) throw new Error('Internet nahi mil raha — dobara try karein');
-        try {await guestTmp().auth.signUp({email, password:CFG.GUEST_PASS, options:{data:{username:CFG.GUEST_USER, full_name:'Guest'}}})} catch (x){}
-        throw new Error(GUEST_OFF);
-      }
-      const pr = await sb.from('profiles').select('active').eq('id', r.data.session.user.id).single();
-      if (!pr.data || !pr.data.active){await sb.auth.signOut(); throw new Error(GUEST_OFF)}
-      st.set('gname', name); $('#ov').classList.remove('on'); $('#lgErr').textContent = '';
-      await enter(true, false); guestLog('Login').catch(() => {});
-    } catch (err){$('#gsE').textContent = err.message || String(err)}
-    $('#gsGo').disabled = false; $('#gsGo').textContent = 'Login';
-  };
-};
-
-/* admin: guest on/off + kaun kab aaya/gaya */
-async function guestAdmin(){
-  const box = $('#gsBox'); if (!box || !me || me.role !== 'admin') return;
-  const g = ((await sb.from('profiles').select('id,active,last_seen').eq('username', CFG.GUEST_USER)).data || [])[0];
-  const on = g && g.active, live = g && g.last_seen && Date.now() - new Date(g.last_seen) < 3 * 60000;
-  box.innerHTML = g ? `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="sw${on ? ' on' : ''}" id="gsSw" aria-label="Guest on/off"></button><span class="${on ? 'gs-on' : 'gs-off'}">${on ? 'Guest login CHALU hai' : 'Guest login BAND hai'}</span>${live ? '<b style="color:#16a34a">● Abhi koi guest online hai</b>' : ''}</div>`
-    : `<p>Guest account abhi bana nahi. <button class="mini" id="gsMk" style="color:var(--ink)">Guest login banao aur chalu karo</button></p>`;
-  const sw = $('#gsSw'); if (sw) sw.onclick = async () => {const r = await sb.from('profiles').update({active:!on}).eq('id', g.id); toast(r.error ? r.error.message : (!on ? 'Guest login chalu' : 'Guest login band')); guestAdmin()};
-  const mk = $('#gsMk'); if (mk) mk.onclick = async () => {
-    mk.disabled = true;
-    try {const r = await guestTmp().auth.signUp({email:toEmail(CFG.GUEST_USER), password:CFG.GUEST_PASS, options:{data:{username:CFG.GUEST_USER, full_name:'Guest'}}}); if (r.error && !/registered/i.test(r.error.message)) throw r.error; await wait(500); const u = await sb.from('profiles').update({active:true}).eq('username', CFG.GUEST_USER); if (u.error) throw u.error; toast('Guest login chalu ho gaya')} catch (e){toast(e.message)}
-    guestAdmin();
-  };
-  const d = (await sb.from('problem_reports').select('id,username,message,device,created_at').eq('kind', 'guest').order('created_at', {ascending:false}).limit(200)).data || [];
-  const fm = s => new Date(s).toLocaleString('en-GB', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'});
-  /* har login ke saath us ka logout jodo (same naam + device, baad wala) */
-  const asc = [...d].reverse(), rows = [];
-  asc.forEach(x => {if (x.message === 'Login') rows.push({n:x.username, dev:x.device, in:x.created_at, out:null}); else {const s = [...rows].reverse().find(r => !r.out && r.n === x.username && r.dev === x.device); if (s) s.out = x.created_at}});
-  rows.reverse();
-  const latest = rows[0];
-  $('#gsLog').innerHTML = rows.length ? `<tr><th>Naam</th><th>Login</th><th>Logout</th><th>Device</th></tr>` + rows.map(r => `<tr><td>${esc(r.n)}</td><td style="white-space:nowrap">${esc(fm(r.in))}</td><td style="white-space:nowrap">${r.out ? esc(fm(r.out)) : (r === latest && live ? '<b style="color:#16a34a">● Online</b>' : '<span style="opacity:.7">Logout nahi kiya</span>')}</td><td>${esc(r.dev || '–')}</td></tr>`).join('') : '<tr><td class="note">Abhi tak koi guest nahi aaya.</td></tr>';
-}
-if ($('#gsR')) $('#gsR').onclick = () => guestAdmin();
