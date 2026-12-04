@@ -158,7 +158,7 @@ async function enter(withAd, goAdmin){
   if (withAd) await showAd();
   $('#app').classList.remove('hide');
   $$('.adm-only').forEach(e => e.classList.toggle('hide', me.role !== 'admin')); $('#vfab').classList.remove('hide');
-  savePL(); social(); notice(true); lang(); const v0 = goAdmin ? 'a' : st.get('view', 'w'), ph = matchMedia('(max-width: 760px)').matches; view('h'); if (goAdmin) view('a'); setTimeout(() => scLoad(true).catch(() => {}), 1500); setTimeout(() => micPrompt(false).catch(() => {}), 4000); {const qv = new URLSearchParams(location.search).get('view'); if (qv && !goAdmin){history.replaceState(null, '', location.pathname); view(qv)}}
+  savePL(); social(); notice(true); lang(); const v0 = goAdmin ? 'a' : st.get('view', 'w'), ph = matchMedia('(max-width: 760px)').matches; view('h'); if (goAdmin) view('a'); if (!hiddenV('sc')) setTimeout(() => scLoad(true).catch(() => {}), 1500); setTimeout(() => tourStart(false), 2500); setTimeout(() => micPrompt(false).catch(() => {}), 4000); {const qv = new URLSearchParams(location.search).get('view'); if (qv && !goAdmin){history.replaceState(null, '', location.pathname); view(qv)}}
   load(); chatLoad();
 }
 
@@ -649,6 +649,7 @@ $('#kmic').onclick = () => {kUnlock.done = false; kUnlock(); kRec()};
 vopen = function(){kOpen(true)};
 $('#qmic').onclick = () => kOpen(true); $('#vfab').onclick = () => kOpen(true);
 $('#drAI').onclick = () => {try {drawer(false)} catch (e){} kOpen(false)};
+if ($('#drTour')) $('#drTour').onclick = () => {drawer(false); view('h'); setTimeout(() => tourStart(true), 400)};
 setInterval(() => {if (me && !kp.classList.contains('on')) kb.classList.remove('hide')}, 1000);
 setTimeout(function hi(){if (!me) return setTimeout(hi, 2000); if (sessionStorage.getItem('kkhi')) return; try {sessionStorage.setItem('kkhi', 1)} catch (e){} kb.classList.add('say'); setTimeout(() => kb.classList.remove('say'), 4500)}, 3500);
 
@@ -738,7 +739,7 @@ const HMT = [
   ['v', 'tv', 'KK TV', () => 'Videos aur reels', 'c6'],
   ['o', 'lock', 'OEM', () => 'Lock hai', 'c7'],
   ['sc', 'chart', 'Supply Chain', () => {const n = (SCO || []).filter(o => !['received', 'cancelled'].includes(o.status)).length; return n ? n + ' chalte orders' : 'Orders aur stock'}, 'c8'],
-  ['a', 'shield', 'Admin', () => 'Settings', 'c9']];
+  ['a', 'gear', 'Settings', () => 'Admin · sab settings', 'c9']];
 $('#v-w').insertAdjacentHTML('beforebegin', `<section class="view hm" id="v-h">
   <header class="hm-top an"><small id="hmDate"></small><h1 id="hmHi">Assalam o Alaikum</h1></header>
   <button class="hm-search an" id="hmSearch" type="button"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>Kamani search karein…</span><i id="hmMic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></i></button>
@@ -760,6 +761,7 @@ async function micAsk(silent){
 async function micPrompt(force){
   if (!me || !navigator.mediaDevices) return;
   const stt = await micState(); if ((stt === 'granted' || st.get('micok', 0)) && !force) return;
+  if (!force && ($('#tour') || !st.get('tour1', 0))){setTimeout(() => micPrompt(false).catch(() => {}), 8000); return}
   if (!force && (!isIOS || st.get('micask', 0) > Date.now() - 3 * 864e5)) return;
   st.set('micask', Date.now());
   let ov = $('#micOv'); if (!ov){document.body.insertAdjacentHTML('beforeend', '<div class="sc-ov" id="micOv"><div class="sc-sh"></div></div>'); ov = $('#micOv'); ov.onclick = e => {if (e.target === ov) ov.classList.remove('on')}}
@@ -788,7 +790,7 @@ $('#hmAI').onclick = () => kOpen(true);
 
 
 /* ---------- v6c: page headers (phone) + PC VVIP home ---------- */
-const PGH = {r:['Running Items', 'Sab se zyada banne wali kamaniyan'], l:['Loose Maal', 'Har patti ka alag weight'], p:['Patti calculator', 'Size daalein, weight paayein'], f:['Flat Bar', 'Bar ka weight foot ke hisaab se'], c:['Chat', 'Staff, shops aur groups'], v:['KK TV', 'Hamari videos aur reels'], o:['OEM', 'Customer parts — locked'], a:['Admin', 'App ki saari settings'], s1:['Factory Stock', 'Jald aa raha hai'], s2:['Mega Outlet Stock', 'Jald aa raha hai'], s3:['Lee Market Outlet', 'Jald aa raha hai']};
+const PGH = {r:['Running Items', 'Sab se zyada banne wali kamaniyan'], l:['Loose Maal', 'Har patti ka alag weight'], p:['Patti calculator', 'Size daalein, weight paayein'], f:['Flat Bar', 'Bar ka weight foot ke hisaab se'], c:['Chat', 'Staff, shops aur groups'], v:['KK TV', 'Hamari videos aur reels'], o:['OEM', 'Customer parts — locked'], a:['Settings', 'Admin · app ki saari settings'], s1:['Factory Stock', 'Jald aa raha hai'], s2:['Mega Outlet Stock', 'Jald aa raha hai'], s3:['Lee Market Outlet', 'Jald aa raha hai']};
 Object.entries(PGH).forEach(([v, [t1, t2]]) => {const s = $('#v-' + v); if (s) s.insertAdjacentHTML('afterbegin', `<header class="pg-h"><button class="pg-b" type="button" data-v="h" aria-label="Home">${ic('arrowLeft', 18)}</button><div><h1>${esc(t1)}</h1><p>${esc(t2)}</p></div></header>`)});
 $$('.pg-b').forEach(b => b.onclick = () => view('h'));
 // PC banner for home
@@ -1887,9 +1889,92 @@ if ($('#azSave')) $('#azSave').onclick = async () => {
 };
 if ($('#azTest')) $('#azTest').onclick = () => {kTTSoff = 0; kTTSc.clear(); kSpeak('Assalam o Alaikum. Mazda front 70 by 8, 10 patti — ek kamani 36.4 kilo. Korangi Kamani mein khush aamdeed.')};
 
+
+/* ---------- Admin = Settings: search, icons, khulne-band hone wale hisse ---------- */
+(function admUI(){
+  const adm = $('.adm'); if (!adm || adm.dataset.ui) return; adm.dataset.ui = 1;
+  const MAP = [
+    [/App settings/i, '⚙️', 'App settings', 'tabs on off rang color tagline heading supply chain stock chalu band', 1],
+    [/Staff logins/i, '👥', 'Staff logins', 'staff user banda login password naya delete band', 2],
+    [/Notice/i, '📢', 'Notice / announcement', 'notice elaan ticker popup patti message', 3],
+    [/AI awaaz/i, '🔊', 'AI awaaz (Asad)', 'awaaz voice azure asad ai bolna key', 4],
+    [/Weight theek/i, '⚖️', 'Weight theek karo', 'weight wazan ghalat theek chhupao hide override', 5],
+    [/Production reports/i, '📊', 'Production reports upload', 'excel report upload production data daily', 6],
+    [/Opening ads/i, '🖼️', 'Opening ads + logo', 'ad ads tasveer video logo splash', 7],
+    [/OEM list/i, '🔒', 'OEM list', 'oem customer part number isuzu', 8],
+    [/Facebook videos/i, '📺', 'KK TV videos', 'facebook video reel tv', 9],
+    [/Social links/i, '🌐', 'Social links', 'facebook instagram youtube tiktok whatsapp website link', 10],
+    [/Active users/i, '🟢', 'Active users', 'online active kaun chala raha', 11],
+    [/Problem reports/i, '⚠️', 'Problem reports', 'masla problem report shikayat', 12]];
+  const cards = [...adm.children].filter(c => c.classList.contains('card'));
+  cards.forEach(c => {
+    const h = c.querySelector('h3'); if (!h) return;
+    const m = MAP.find(x => x[0].test(h.textContent)) || [null, '•', h.textContent.replace(/^\d+\.\s*/, ''), '', 50];
+    const extra = h.querySelector('span'); h.innerHTML = `<span class="ah-ic">${m[1]}</span><span class="ah-tt">${esc(m[2])}</span>`; if (extra) h.appendChild(extra); h.insertAdjacentHTML('beforeend', '<i class="ah-cv">▾</i>');
+    const body = document.createElement('div'); body.className = 'adm-body'; [...c.childNodes].filter(n => n !== h).forEach(n => body.appendChild(n)); c.appendChild(body);
+    c.style.order = m[4]; c.dataset.k = (m[2] + ' ' + m[3]).toLowerCase(); c.classList.add('acard'); c.classList.add('wide');
+    if (m[4] === 1) c.classList.add('open');
+    h.onclick = () => {c.classList.toggle('open'); if (c.classList.contains('open')) setTimeout(() => c.scrollIntoView({behavior:'smooth', block:'start'}), 60)};
+  });
+  adm.insertAdjacentHTML('afterbegin', `<div class="card wide adm-head" style="order:0"><div class="ah-t"><span class="ah-big">⚙️</span><div><h2>Settings</h2><p>App ki har setting yahan hai — dhoondein ya neeche se kholein</p></div></div>
+    <div class="sbox"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="admQ" type="search" autocomplete="off" placeholder="Search: staff, notice, awaaz, weight, ads…"></div>
+    <div class="adm-chips">${MAP.slice(0, 10).map(m => `<button type="button" data-q="${esc(m[2])}">${m[1]} ${esc(m[2].split(' ')[0])}</button>`).join('')}</div><div class="note" id="admNo" style="display:none">Kuch nahi mila — doosra lafz likhein</div></div>`);
+  const q = $('#admQ'), run = () => {
+    const t = q.value.trim().toLowerCase(), w = t.split(/\s+/).filter(Boolean); let n = 0;
+    $$('.adm > .acard').forEach(c => {const hay = c.dataset.k + ' ' + c.textContent.toLowerCase(); const ok = !w.length || w.every(x => hay.includes(x)); c.style.display = ok ? '' : 'none'; if (ok) n++; if (w.length && ok) c.classList.add('open')});
+    $('#admNo').style.display = n ? 'none' : '';
+  };
+  q.oninput = run;
+  $$('.adm-chips button').forEach(b => b.onclick = () => {q.value = b.dataset.q; run(); const c = $$('.adm > .acard').find(x => x.style.display !== 'none'); if (c){c.classList.add('open'); c.scrollIntoView({behavior:'smooth', block:'start'})}});
+})();
+
+/* ---------- Pehli dafa: app kaise chalayein (tutorial) ---------- */
+const TOUR = [
+  ['#hmSearch', '🔎 Kamani dhoondo', 'Yahan kamani ka naam ya size likho — jaise "hino 90x14 18" — 1 kamani ka wazan foran milega.'],
+  ['#hmAI', '🎙️ KK AI', 'Bol kar ya likh kar poochho: "mazda front 70 by 8, 10 patti ka wazan". Jawab awaaz mein bhi milega.'],
+  ['#hmGrid', '📂 Sab kuch ek jagah', 'Weight list, Running, Loose maal, Patti / Flat Bar calculator, Chat aur KK TV — yahan se kholo.'],
+  ['#bnav', '⬇️ Neeche ki patti', 'Kisi bhi page se seedha Home, Weight, Running ya Loose par jao. "More" mein baaki sab.', () => matchMedia('(max-width: 760px)').matches],
+  ['#tabs', '📑 Upar ke tabs', 'Yahan se pages badlo.', () => !matchMedia('(max-width: 760px)').matches],
+  ['#menuBtn', '☰ Menu', 'Print list, notifications, masla batana, zubaan (English / Roman / Urdu) aur logout — sab menu mein.'],
+  ['#chatBtn', '💬 Chat', 'Staff se baat karo — akele ya sab ko ek saath.'],
+  [null, '🖨️ Print / PDF', 'Kisi product par ＋ dabao to woh Print list mein chala jata hai. Phir PDF bana kar WhatsApp par bhejo. Bas! 👍']];
+function tourStart(force){
+  if (!me || $('#tour')) return; if (!force && st.get('tour1', 0)) return;
+  const vis = sel => {const e = $(sel); if (!e) return false; const r = e.getBoundingClientRect(); return e.offsetParent !== null && r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'};
+  const steps = TOUR.filter(s => (!s[3] || s[3]()) && (!s[0] || vis(s[0]))); let i = 0;
+  document.body.insertAdjacentHTML('beforeend', '<div id="tour"><div class="tr-spot"></div><div class="tr-box"><small class="tr-n"></small><h3></h3><p></p><div class="tr-b"><button class="mini tr-skip" type="button">Chhoro</button><button class="btn tr-next" type="button">Aage ➜</button></div></div></div>');
+  const T = $('#tour'), spot = T.querySelector('.tr-spot'), box = T.querySelector('.tr-box');
+  const end = () => {st.set('tour1', Date.now()); T.remove()};
+  const show = () => {
+    const [sel, h, p] = steps[i]; const el = sel && $(sel);
+    T.querySelector('.tr-n').textContent = `${i + 1} / ${steps.length}`; T.querySelector('h3').textContent = h; T.querySelector('p').textContent = p;
+    T.querySelector('.tr-next').textContent = i === steps.length - 1 ? 'Shuru karo ✓' : 'Aage ➜';
+    if (el && el.offsetParent !== null){
+      el.scrollIntoView({block:'center'});
+      const r = el.getBoundingClientRect(), pad = 6;
+      Object.assign(spot.style, {display:'block', left:(r.left - pad) + 'px', top:(r.top - pad) + 'px', width:(r.width + pad * 2) + 'px', height:(r.height + pad * 2) + 'px'});
+      const below = r.bottom + 190 < innerHeight; box.style.top = below ? (r.bottom + 14) + 'px' : ''; box.style.bottom = below ? '' : (innerHeight - r.top + 14) + 'px';
+      if (!below && r.top < 200){box.style.bottom = ''; box.style.top = '50%'}
+    } else {Object.assign(spot.style, {display:'block', left:'50%', top:'50%', width:'0px', height:'0px'}); box.style.top = '50%'; box.style.bottom = ''}
+  };
+  T.querySelector('.tr-next').onclick = () => {i++; if (i >= steps.length) end(); else show()};
+  T.querySelector('.tr-skip').onclick = end;
+  addEventListener('resize', () => {if ($('#tour')) show()});
+  show();
+}
+window.KK_tour = () => tourStart(true);
+
 /* ---------- boot ---------- */
 lang();
-(async () => {await wait(1600); try {await enter(true)} catch (e){hideSplash(); $('#login').classList.remove('hide'); $('#lgErr').textContent = 'Server se connect nahi hua: ' + e.message}})();
+(async () => {await wait(1200); try {await kkTimeout(enter(true), 25000, 'Internet slow hai')} catch (e){kkStuck(e && e.message)}})();
+/* splash par kabhi na atke: 20s baad bhi splash ho to rasta do */
+function kkStuck(msg){
+  try {hideSplash(); $('#ad').classList.add('hide')} catch (x){}
+  if (me && !$('#app').classList.contains('hide')) return;
+  if (me){$('#app').classList.remove('hide'); try {view('h')} catch (x){} return}
+  $('#login').classList.remove('hide'); $('#lgErr').innerHTML = `${esc(msg || 'App load nahi hui')} — <button type="button" class="mini" onclick="location.reload()">↻ Dobara kholo</button>`;
+}
+setTimeout(() => {const sp = $('#splash'); if (sp && !sp.classList.contains('hide')) kkStuck('Load hone mein der ho gayi')}, 20000);
 if ('serviceWorker' in navigator && !window.KK_MOCK){navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r => {try {r.update()} catch (e){} }).catch(() => {});
-  let reloaded = false; navigator.serviceWorker.addEventListener('controllerchange', () => {if (reloaded || me) return; reloaded = true; location.reload()})}
+}
 }

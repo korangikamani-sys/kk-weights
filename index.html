@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="KK 2.0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=40">
+<link rel="stylesheet" href="style.css?v=41">
 </head>
 <body>
 
@@ -291,7 +291,8 @@
       <button class="dr-it" data-v="v"><i data-ic="tv"></i><span class="tx" data-t="t5"></span></button>
       <button class="dr-it" id="drPrint"><i data-ic="printer"></i><span class="tx" data-t="plist"></span><em id="drPN">0</em></button>
       <button class="dr-it" id="drReport"><i data-ic="alert"></i><span class="tx" data-t="rp"></span></button>
-      <button class="dr-it adm-only hide" data-v="a"><i data-ic="shield"></i><span class="tx" data-t="t4"></span></button>
+      <button class="dr-it" id="drTour"><i data-ic="grid"></i><span class="tx">📖 App kaise chalayein</span></button>
+      <button class="dr-it adm-only hide dr-set" data-v="a"><i data-ic="gear"></i><span class="tx">⚙️ Settings (Admin)</span></button>
   </nav>
   <div class="dr-f"><div class="seg" id="lang"><button data-l="en">EN</button><button data-l="hi">Roman</button><button data-l="ur" class="u">اردو</button></div><button class="dr-out" id="logout"><i data-ic="logout"></i><span class="tx" data-t="logout"></span></button></div>
 </aside>
@@ -302,9 +303,17 @@
 <div id="printArea" aria-hidden="true"></div>
 <div class="toast" id="toast"></div>
 
-<script src="config.js?v=40"></script>
-<script src="kkparse.js?v=40"></script>
+<script>
+/* bachao: agar app ki file load/parse na ho to splash par atka na rahe */
+(function(){var errs=[];window.addEventListener('error',function(e){errs.push((e.message||'')+'')});
+setTimeout(function(){var sp=document.getElementById('splash');if(!sp||sp.classList.contains('hide'))return;
+var b=document.createElement('div');b.style.cssText='position:fixed;left:16px;right:16px;bottom:40px;z-index:9999;background:#111;color:#fff;border-radius:16px;padding:16px;font:15px/1.4 system-ui;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4)';
+b.innerHTML='App khulne mein der ho rahi hai.<br><button style="margin-top:10px;background:#d4161c;color:#fff;border:0;border-radius:12px;padding:12px 22px;font-weight:700;font-size:15px" onclick="(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations?navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister()})}):Promise.resolve()).then(function(){if(window.caches)return caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))})}).finally(function(){location.reload()})">↻ Dobara kholo</button>';
+document.body.appendChild(b)},15000)})();
+</script>
+<script src="config.js?v=41"></script>
+<script src="kkparse.js?v=41"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="app.js?v=40"></script>
+<script src="app.js?v=41"></script>
 </body>
 </html>
