@@ -584,11 +584,11 @@ async function kSpeak(txt){
     } catch (e){
       if (ks && ks.textContent === WAIT) ks.textContent = '';
       if (id !== kPlayId) return;
-      if (!kSpeak.retry){kSpeak.retry = 1; setTimeout(() => {kSpeak(txt).finally(() => {kSpeak.retry = 0})}, 400); return}
+      if (/quota|exceeded|429|limit/i.test(String(e.message))){kTTSoff = Date.now() + 30 * 60 * 1000}
+      else if (!kSpeak.retry){kSpeak.retry = 1; setTimeout(() => {kSpeak(txt).finally(() => {kSpeak.retry = 0})}, 400); return}
     }
   }
-  /* robot (phone) awaaz nahi — sirf Gemini ki mardana awaaz; na mile to 🔊 se dobara */
-  kState(''); toast('🔊 dabayein — awaaz dobara');
+  kSpeakPhone(clean);   // Gemini na mile (limit) to phone ki mardana awaaz
 }
 function kSpeakPhone(clean){
   kState(''); if (!window.speechSynthesis) return; speechSynthesis.cancel();
