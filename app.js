@@ -552,7 +552,7 @@ function kPcm(c, b64, rate){const bin = atob(b64), n = bin.length >> 1, ab = c.c
 function kSched(c, ab, t){const s = c.createBufferSource(); s.buffer = ab; s.connect(c.destination); const at = Math.max(t, c.currentTime + .03); s.start(at); kSrcs.push(s); return at + ab.duration}
 function kEnd(id){const l = kSrcs[kSrcs.length - 1]; if (l) l.onended = () => {if (id === kPlayId) kState('')}}
 async function kSpeak(txt){
-  kState(''); if (!txt || kMute) return; kStopAll(); const id = kPlayId;
+  kState(''); if (!txt || kMute) return; if (!kSpeak.retry) kStopAll(); const id = ++kPlayId;
   const clean = txt.replace(/<[^>]+>/g, ' ').replace(/[✦•*#_`>]/g, '').replace(/\(([0-9]+)\s*[xX×]\s*([0-9]+)\)/g, '$1 by $2').replace(/([0-9]+)\s*[xX×]\s*([0-9]+)/g, '$1 by $2').replace(/\s+/g, ' ').trim().slice(0, 420);
   const c = kACtx(), ks = $('#kst'), WAIT = 'Awaaz aa rahi hai…';
   if (c && Date.now() > kTTSoff && !window.KK_MOCK_NOAUDIO){
@@ -584,10 +584,11 @@ async function kSpeak(txt){
     } catch (e){
       if (ks && ks.textContent === WAIT) ks.textContent = '';
       if (id !== kPlayId) return;
-      if (!/abort/i.test(e.name + e.message)) kTTSoff = Date.now() + 2 * 60 * 1000;
+      if (!kSpeak.retry){kSpeak.retry = 1; setTimeout(() => {kSpeak(txt).finally(() => {kSpeak.retry = 0})}, 400); return}
     }
   }
-  kSpeakPhone(clean);
+  /* robot (phone) awaaz nahi — sirf Gemini ki mardana awaaz; na mile to 🔊 se dobara */
+  kState(''); toast('🔊 dabayein — awaaz dobara');
 }
 function kSpeakPhone(clean){
   kState(''); if (!window.speechSynthesis) return; speechSynthesis.cancel();
