@@ -1811,5 +1811,6 @@ addEventListener('keydown', e => {if (e.key === 'Escape'){if ($('#scStk') && $('
 /* ---------- boot ---------- */
 lang();
 (async () => {await wait(1600); try {await enter(true)} catch (e){hideSplash(); $('#login').classList.remove('hide'); $('#lgErr').textContent = 'Server se connect nahi hua: ' + e.message}})();
-if ('serviceWorker' in navigator && !window.KK_MOCK) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && !window.KK_MOCK){navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r => {try {r.update()} catch (e){} }).catch(() => {});
+  let reloaded = false; navigator.serviceWorker.addEventListener('controllerchange', () => {if (reloaded || me) return; reloaded = true; location.reload()})}
 }
