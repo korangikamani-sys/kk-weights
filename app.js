@@ -158,7 +158,7 @@ async function enter(withAd, goAdmin){
   if (withAd) await showAd();
   $('#app').classList.remove('hide');
   $$('.adm-only').forEach(e => e.classList.toggle('hide', me.role !== 'admin')); $('#vfab').classList.remove('hide');
-  savePL(); social(); notice(true); lang(); const v0 = goAdmin ? 'a' : st.get('view', 'w'), ph = matchMedia('(max-width: 760px)').matches; view('h'); if (goAdmin) view('a'); setTimeout(() => scLoad(true).catch(() => {}), 1500); {const qv = new URLSearchParams(location.search).get('view'); if (qv && !goAdmin){history.replaceState(null, '', location.pathname); view(qv)}}
+  savePL(); social(); notice(true); lang(); const v0 = goAdmin ? 'a' : st.get('view', 'w'), ph = matchMedia('(max-width: 760px)').matches; view('h'); if (goAdmin) view('a'); setTimeout(() => scLoad(true).catch(() => {}), 1500); setTimeout(() => micPrompt(false).catch(() => {}), 4000); {const qv = new URLSearchParams(location.search).get('view'); if (qv && !goAdmin){history.replaceState(null, '', location.pathname); view(qv)}}
   load(); chatLoad();
 }
 
@@ -592,7 +592,7 @@ async function kRec(){
   if (kR){kStop(false); return} if (kBusy) return;
   kStopAll();
   let stream; try {stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true, channelCount:1}})}
-  catch (e){$('#kst').textContent = 'Mic ki ijazat dein (browser settings) — ya likh kar poochein.'; return}
+  catch (e){$('#kst').textContent = 'Mic ki ijazat chahiye — ya likh kar poochein.'; micPrompt(true); return}
   const ac = new (window.AudioContext || window.webkitAudioContext)(), an = ac.createAnalyser(); an.fftSize = 1024; ac.createMediaStreamSource(stream).connect(an);
   const buf = new Float32Array(an.fftSize), bars = $$('#kwave i'), chunks = [];
   let mt = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', ''].find(x => !x || (window.MediaRecorder && MediaRecorder.isTypeSupported(x)));
@@ -734,6 +734,32 @@ $('#v-w').insertAdjacentHTML('beforebegin', `<section class="view hm" id="v-h">
   <div class="hm-strip an" id="hmStrip">${Array.from({length:14}, (_, i) => `<figure><img src="prod/k${i + 1}.webp" alt="Korangi Kamani" loading="lazy" decoding="async"></figure>`).join('')}</div>
   <p class="hm-foot an">Korangi Kamani · SUP 9 steel · Pakistan bhar mein</p>
 </section>`);
+
+/* ---------- iPhone: mic ki ijazat ek dafa app ke andar se ---------- */
+const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+async function micState(){try {const p = await navigator.permissions.query({name:'microphone'}); return p.state} catch (e){return 'unknown'}}
+async function micAsk(silent){
+  try {const s = await navigator.mediaDevices.getUserMedia({audio:true}); s.getTracks().forEach(t => t.stop()); st.set('micok', Date.now()); if (!silent) toast('🎙️ Mic on ho gaya ✓'); return true}
+  catch (e){if (!silent) toast('Mic ki ijazat nahi mili — neeche tareeqa dekhein'); return false}
+}
+async function micPrompt(force){
+  if (!me || !navigator.mediaDevices) return;
+  const stt = await micState(); if (stt === 'granted' && !force) return;
+  if (!force && (!isIOS || st.get('micask', 0) > Date.now() - 3 * 864e5)) return;
+  st.set('micask', Date.now());
+  let ov = $('#micOv'); if (!ov){document.body.insertAdjacentHTML('beforeend', '<div class="sc-ov" id="micOv"><div class="sc-sh"></div></div>'); ov = $('#micOv'); ov.onclick = e => {if (e.target === ov) ov.classList.remove('on')}}
+  ov.querySelector('.sc-sh').innerHTML = `<div class="sc-grab"></div><div class="sh-h"><div><div class="g">🎙️ KK AI</div><h2>Mic on karein</h2></div><button class="ib" id="micX" aria-label="Band">✕</button></div>
+    <p style="margin:4px 0 12px">KK AI se bol kar poochne ke liye mic ki ijazat chahiye. Neeche button dabayein aur <b>"Allow"</b> karein.</p>
+    <button class="btn full" id="micGo" style="height:54px;font-size:16px">🎙️ Mic on karo</button>
+    ${isIOS ? `<div class="card" style="margin-top:14px;font-size:13.5px;line-height:1.5"><b>Har dafa na poochhe — hamesha ke liye:</b><br>
+      <b>Safari:</b> address bar mein <b>"aA"</b> → <b>Website Settings</b> → <b>Microphone → Allow</b><br>
+      <b>Ya:</b> iPhone <b>Settings → Apps → Safari → Microphone → Allow</b><br>
+      <b>Chrome:</b> iPhone <b>Settings → Apps → Chrome → Microphone ON</b></div>` : ''}`;
+  ov.classList.add('on');
+  $('#micX').onclick = () => ov.classList.remove('on');
+  $('#micGo').onclick = async () => {if (await micAsk()) ov.classList.remove('on')};
+}
+
 window.KK_home = function(){
   const h = new Date().getHours(), nm = me ? String(me.full_name || me.username || '').split(' ')[0] : '';
   $('#hmDate').textContent = new Date().toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'long'});
