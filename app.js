@@ -1,7 +1,10 @@
 /* Korangi Kamani Weights — app logic */
 {
 const CFG = window.KK_CONFIG || {};
-const sb = window.KK_MOCK || supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+/* iPhone Safari par navigator.locks atak jata tha (login press ke baad ruk jata) — seedha chalao */
+const kkLock = async (name, timeout, fn) => await fn();
+const sb = window.KK_MOCK || supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {auth:{lock:kkLock, persistSession:true, autoRefreshToken:true, detectSessionInUrl:false}});
+const kkTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(msg)), ms))]);
 const DOMAIN = CFG.EMAIL_DOMAIN || 'korangikamani.app';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -110,7 +113,7 @@ $('#lgForm').onsubmit = async e => {
   e.preventDefault(); $('#lgErr').textContent = ''; $('#lgBtn').disabled = true;
   const email = toEmail($('#lgUser').value), password = $('#lgPass').value;
   try {
-    const r = await sb.auth.signInWithPassword({email, password}); if (r.error) throw new Error(t('bad'));
+    $('#lgBtn').textContent = '…'; const r = await kkTimeout(sb.auth.signInWithPassword({email, password}), 20000, 'Server jawab nahi de raha — internet check karke dobara dabayein'); if (r.error) throw new Error(/fetch|network/i.test(r.error.message || '') ? 'Internet nahi mil raha — dobara try karein' : t('bad'));
     if (loginRole === 'admin'){
       const pr = await sb.from('profiles').select('role,active').eq('id', r.data.session.user.id).single();
       if (!pr.data || pr.data.role !== 'admin'){await sb.auth.signOut(); throw new Error(t('notadmin'))}
@@ -119,7 +122,7 @@ $('#lgForm').onsubmit = async e => {
     $('#lgPass').value = '';
     await enter(true, loginRole === 'admin');
   } catch (err){$('#lgErr').textContent = err.message || String(err)}
-  $('#lgBtn').disabled = false;
+  $('#lgBtn').disabled = false; try {loginText()} catch (x){$('#lgBtn').textContent = 'Login'}
 };
 $('#logout').onclick = async () => {try {if (scRT){sb.removeChannel(scRT); scRT = null} scLoaded = 0} catch (e){} await sb.auth.signOut(); me = null; $('#fab').classList.add('hide'); $('#vfab').classList.add('hide'); $('#ntc').classList.add('hide'); P = []; chConv = null; CI = {}; adminUnlock = 0; oemUnlock = 0; OEM = []; tvStop(); loginText(); $('#lgErr').textContent = ''; $('#app').classList.add('hide'); $('#login').classList.remove('hide')};
 
@@ -142,7 +145,7 @@ function gate(gh, gp){
 }
 
 async function enter(withAd, goAdmin){
-  const {data:{session}} = await sb.auth.getSession();
+  const {data:{session}} = await kkTimeout(sb.auth.getSession(), 15000, 'Server se connect nahi hua — internet check karein');
   if (!session){hideSplash(); $('#login').classList.remove('hide'); return}
   const pr = await sb.from('profiles').select('*').eq('id', session.user.id).single();
   if (!pr.data || !pr.data.active){await sb.auth.signOut(); hideSplash(); $('#login').classList.remove('hide'); $('#lgErr').textContent = t('off'); return}
