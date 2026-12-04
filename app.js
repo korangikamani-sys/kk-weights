@@ -1261,7 +1261,7 @@ Object.assign(T.en, {rp:'Report a problem', rph:'Tell us what is wrong — the a
 Object.assign(T.hi, {rp:'Problem batayein', rph:'Kya masla hai likhein — admin tak pohanch jayega.', rk_weight:'Galat weight', rk_app:'App ka masla', rk_idea:'Mashwara', rk_other:'Kuch aur', rpprod:'Product (agar ho)', rpmsg:'Masla yahan likhein…', rpsend:'Report bhejo', rpok:'Shukriya! Report admin tak pohanch gayi.', rpwrong:'Weight ghalat hai? Batayein', rpempty:'Thora sa likh dein'});
 Object.assign(T.ur, {rp:'مسئلہ بتائیں', rph:'کیا مسئلہ ہے لکھیں — ایڈمن تک پہنچ جائے گا', rk_weight:'غلط وزن', rk_app:'ایپ کا مسئلہ', rk_idea:'مشورہ', rk_other:'کچھ اور', rpprod:'پروڈکٹ (اگر ہو)', rpmsg:'مسئلہ یہاں لکھیں…', rpsend:'رپورٹ بھیجیں', rpok:'شکریہ! رپورٹ ایڈمن تک پہنچ گئی', rpwrong:'وزن غلط ہے؟ بتائیں', rpempty:'تھوڑا سا لکھ دیں'});
 const APPV = [['r', 't6'], ['l', 't7'], ['p', 't2'], ['f', 't3'], ['v', 't5'], ['o', 't8'], ['sc', 'scn'], ['s1', 's1'], ['s2', 's2'], ['s3', 's3']];
-const app = () => settings.app || {};
+const app = () => settings.app_new || settings.app || {};
 const hiddenV = v => !!((app().hide || {})[v]);
 function applyApp(){
   const A = app(), r = document.documentElement, hd = A.hide || {};
@@ -1330,7 +1330,7 @@ $('#apSave').onclick = async () => {
   const stock = {}; $$('#apStock textarea').forEach(x => {if (x.value.trim()) stock[x.dataset.as] = x.value.trim()});
   const acc = $('#apAcc').value.toLowerCase();
   const v = {sub:$('#apSub').value.trim(), tag:$('#apTag').value.trim(), accent:acc === '#d4161c' ? '' : acc, hide, stock, report};
-  try {await saveSetting('app', v); applyApp(); lang(); $('#apMsg').innerHTML = '<span class="ok">Save ho gaya ✓ — baqi sab ke phone pe app dobara kholne pe lag jayega</span>'}
+  try {await saveSetting(settings.app_new ? 'app_new' : 'app', v); applyApp(); lang(); $('#apMsg').innerHTML = '<span class="ok">Save ho gaya ✓ — baqi sab ke phone pe app dobara kholne pe lag jayega</span>'}
   catch (e){$('#apMsg').innerHTML = `<span class="bad">${esc(e.message)}</span>`}
 };
 
