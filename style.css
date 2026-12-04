@@ -1340,3 +1340,7 @@ body.lock{overflow:hidden}
 #tour h3{margin:4px 0 6px;font-size:19px}#tour p{margin:0 0 14px;font-size:15px;line-height:1.45}
 #tour .tr-b{display:flex;gap:10px;justify-content:space-between}#tour .tr-b .btn{flex:1;height:48px;font-size:16px}
 #tour .tr-spot[style*="width: 0px"]{outline:0}
+
+/* guest: sirf weights */
+body.guest #chatBtn,body.guest .dr-it[data-v=c],body.guest .dr-it[data-v=sc],body.guest .dr-it[data-v=o],body.guest .dr-it[data-v=a],body.guest .adm-only{display:none!important}
+.gs-on{color:#16a34a;font-weight:700}.gs-off{color:#c4161c;font-weight:700}
