@@ -121,7 +121,7 @@ $('#lgForm').onsubmit = async e => {
   } catch (err){$('#lgErr').textContent = err.message || String(err)}
   $('#lgBtn').disabled = false;
 };
-$('#logout').onclick = async () => {await sb.auth.signOut(); me = null; $('#fab').classList.add('hide'); $('#vfab').classList.add('hide'); $('#ntc').classList.add('hide'); P = []; chConv = null; CI = {}; adminUnlock = 0; oemUnlock = 0; OEM = []; tvStop(); loginText(); $('#lgErr').textContent = ''; $('#app').classList.add('hide'); $('#login').classList.remove('hide')};
+$('#logout').onclick = async () => {try {if (scRT){sb.removeChannel(scRT); scRT = null} scLoaded = 0} catch (e){} await sb.auth.signOut(); me = null; $('#fab').classList.add('hide'); $('#vfab').classList.add('hide'); $('#ntc').classList.add('hide'); P = []; chConv = null; CI = {}; adminUnlock = 0; oemUnlock = 0; OEM = []; tvStop(); loginText(); $('#lgErr').textContent = ''; $('#app').classList.add('hide'); $('#login').classList.remove('hide')};
 
 /* admin area asks for the password again (valid 20 minutes) */
 function gate(gh, gp){
@@ -155,7 +155,7 @@ async function enter(withAd, goAdmin){
   if (withAd) await showAd();
   $('#app').classList.remove('hide');
   $$('.adm-only').forEach(e => e.classList.toggle('hide', me.role !== 'admin')); $('#vfab').classList.remove('hide');
-  savePL(); social(); notice(true); lang(); const v0 = goAdmin ? 'a' : st.get('view', 'w'), ph = matchMedia('(max-width: 760px)').matches; view('h'); if (goAdmin) view('a');
+  savePL(); social(); notice(true); lang(); const v0 = goAdmin ? 'a' : st.get('view', 'w'), ph = matchMedia('(max-width: 760px)').matches; view('h'); if (goAdmin) view('a'); setTimeout(() => scLoad(true).catch(() => {}), 1500); {const qv = new URLSearchParams(location.search).get('view'); if (qv && !goAdmin){history.replaceState(null, '', location.pathname); view(qv)}}
   load(); chatLoad();
 }
 
@@ -435,7 +435,7 @@ async function pushOn(ask){
 }
 document.addEventListener('click', e => {if (e.target.closest('[data-v="c"],#chatBtn,.ntf-on')) pushOn(true)}, true);
 function chatGo(conv){if (!me) return setTimeout(() => chatGo(conv), 800); view('c'); setTimeout(() => chatLoad().then(() => chThread(conv, false)), 300)}
-if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {if (e.data && e.data.chat) chatGo(e.data.chat)});
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {if (e.data && e.data.chat) chatGo(e.data.chat); if (e.data && e.data.view && me) view(e.data.view)});
 {const q = new URLSearchParams(location.search).get('chat'); if (q){history.replaceState(null, '', location.pathname); chatGo(q)}}
 
 /* ---------- v5g: KK Assistant (Kami) ---------- */
@@ -466,7 +466,7 @@ function kOpen(listen){
   if (!P.length) load(); if (!LS.length) loadLoose();
   if (listen) setTimeout(kRec, 250);
 }
-function kClose(){kStop(true); if (window.speechSynthesis) speechSynthesis.cancel(); kState(''); document.body.classList.remove('kp-on'); kp.classList.remove('on'); $('#kpbg').classList.remove('on')}
+function kClose(){kStop(true); kStopAll(); kState(''); document.body.classList.remove('kp-on'); kp.classList.remove('on'); $('#kpbg').classList.remove('on')}
 $('#kpx').onclick = kClose; $('#kpbg').onclick = kClose;
 // draggable: drag anywhere with a finger / mouse, tap to open; snaps to nearest side and remembers the spot
 (() => {
@@ -501,7 +501,7 @@ $('#kpf').onsubmit = e => {e.preventDefault(); const v = $('#kin').value.trim();
 addEventListener('keydown', e => {if (e.key === 'Escape' && kp.classList.contains('on')) kClose()});
 let kBusy = false;
 async function kAsk(payload, shown){
-  if (kBusy) return; kBusy = true; if (window.speechSynthesis){speechSynthesis.cancel(); if (shown){kUnlock.done = false; kUnlock()}}
+  if (kBusy) return; kBusy = true; kStopAll();
   if (shown) kAdd(`<div class="kb u">${esc(shown)}</div>`);
   const ph = document.createElement('div'); ph.className = 'kb a'; ph.innerHTML = '<div class="kdots"><i></i><i></i><i></i></div>'; kpm.appendChild(ph); kpm.scrollTo({top:kpm.scrollHeight, behavior:'smooth'});
   kState('think'); $('#kst').textContent = shown ? 'Data dekh raha hoon…' : 'Awaz samajh raha hoon…';
@@ -527,30 +527,50 @@ const kLoadV = () => new Promise(ok => {if (!window.speechSynthesis) return ok([
 kLoadV();
 function kUnlock(){try {if (!window.speechSynthesis || kUnlock.done) return; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); kUnlock.done = true} catch (e){}}
 ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, kUnlock, {once:true, capture:true}));
+/* Asli insaan jaisi awaaz (Gemini TTS) — na mile to phone ki awaaz */
+const kAud = new Audio(); kAud.preload = 'auto'; let kAudUrl = '', kTTSoff = 0; const kTTSc = new Map();
+const kSilent = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+function kAudUnlock(){try {if (kAudUnlock.done) return; kAud.src = kSilent; const p = kAud.play(); if (p) p.then(() => {kAud.pause(); kAudUnlock.done = true}).catch(() => {})} catch (e){}}
+['pointerdown', 'touchend', 'keydown'].forEach(ev => addEventListener(ev, kAudUnlock, {capture:true}));
+function kStopAll(){try {kAud.pause()} catch (e){} if (window.speechSynthesis) speechSynthesis.cancel()}
 async function kSpeak(txt){
-  kState(''); if (!window.speechSynthesis || !txt || kMute) return;
-  speechSynthesis.cancel();
-  const clean = txt.replace(/<[^>]+>/g, ' ').replace(/[✦•*#_`>]/g, '').replace(/\bkg\b/gi, 'kilo').replace(/\(([0-9]+)\s*[xX×]\s*([0-9]+)\)/g, '$1 by $2').replace(/([0-9]+)\s*[xX×]\s*([0-9]+)/g, '$1 by $2').replace(/\s+/g, ' ').trim().slice(0, 900);
-  const vs = kVoices.length ? kVoices : await kLoadV(), urdu = /[؀-ۿ]/.test(clean);
-  const v = urdu ? (vs.find(x => /^ur/i.test(x.lang)) || vs.find(x => /^hi/i.test(x.lang))) : (L === 'en' ? (vs.find(x => /en-(IN|PK)/i.test(x.lang)) || vs.find(x => /^en/i.test(x.lang))) : (vs.find(x => /^hi-IN/i.test(x.lang)) || vs.find(x => /^ur/i.test(x.lang)) || vs.find(x => /en-(IN|PK)/i.test(x.lang)) || vs.find(x => /^en/i.test(x.lang))));
-  const parts = (clean.match(/[^.!?۔\n]+[.!?۔]*/g) || [clean]).reduce((a, s) => {s = s.trim(); if (!s) return a; if (a.length && (a[a.length - 1] + ' ' + s).length < 160) a[a.length - 1] += ' ' + s; else a.push(s); return a}, []);
-  parts.forEach((s, i) => {
-    const u = new SpeechSynthesisUtterance(s); if (v){u.voice = v; u.lang = v.lang} else u.lang = urdu ? 'ur-PK' : (L === 'en' ? 'en-US' : 'hi-IN');
-    u.rate = 1; u.pitch = 1.05;
-    if (i === 0) u.onstart = () => kState('talk');
-    if (i === parts.length - 1) u.onend = () => kState('');
-    u.onerror = () => kState('');
-    speechSynthesis.speak(u);
-  });
-  // Chrome kabhi kabhi beech mein ruk jata hai — resume se chalta rehta hai
-  clearInterval(kSpeak.t); kSpeak.t = setInterval(() => {if (!speechSynthesis.speaking){clearInterval(kSpeak.t); return} if (speechSynthesis.paused) speechSynthesis.resume()}, 4000);
+  kState(''); if (!txt || kMute) return; kStopAll();
+  const clean = txt.replace(/<[^>]+>/g, ' ').replace(/[✦•*#_`>]/g, '').replace(/\(([0-9]+)\s*[xX×]\s*([0-9]+)\)/g, '$1 by $2').replace(/([0-9]+)\s*[xX×]\s*([0-9]+)/g, '$1 by $2').replace(/\s+/g, ' ').trim().slice(0, 650);
+  if (Date.now() > kTTSoff && sb.functions){
+    try {
+      kState('think'); const ks = $('#kst'); if (ks && !ks.textContent) ks.textContent = 'Awaaz tayyar ho rahi hai…';
+      let url = kTTSc.get(clean);
+      if (!url){
+        const r = await Promise.race([sb.functions.invoke('kk-tts', {body:{text:clean, lang:L}}), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 15000))]);
+        if (r.error || !r.data || !r.data.audio) throw new Error((r.data && r.data.error) || (r.error && r.error.message) || 'no audio');
+        const bin = atob(r.data.audio), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        url = URL.createObjectURL(new Blob([u8], {type:r.data.mime || 'audio/wav'})); kTTSc.set(clean, url); if (kTTSc.size > 20){const [k0, u0] = kTTSc.entries().next().value; URL.revokeObjectURL(u0); kTTSc.delete(k0)}
+      }
+      if (ks && ks.textContent === 'Awaaz tayyar ho rahi hai…') ks.textContent = '';
+      kAud.src = url; kAud.onplay = () => kState('talk'); kAud.onended = kAud.onpause = () => kState(''); kAud.onerror = () => kState('');
+      await kAud.play(); return;
+    } catch (e){
+      const ks = $('#kst'); if (ks && ks.textContent === 'Awaaz tayyar ho rahi hai…') ks.textContent = '';
+      if (/NotAllowed/i.test(e.name || '')){kState(''); toast('🔊 dabayein — awaaz sunne ke liye'); return}
+      if (!/timeout/.test(e.message)) kTTSoff = Date.now() + 5 * 60 * 1000;
+    }
+  }
+  kSpeakPhone(clean);
+}
+function kSpeakPhone(clean){
+  kState(''); if (!window.speechSynthesis) return; speechSynthesis.cancel();
+  const vs = kVoices.length ? kVoices : speechSynthesis.getVoices(), urdu = /[؀-ۿ]/.test(clean);
+  const v = urdu ? (vs.find(x => /^ur/i.test(x.lang)) || vs.find(x => /^hi/i.test(x.lang))) : (L === 'en' ? (vs.find(x => /en-(IN|PK)/i.test(x.lang)) || vs.find(x => /^en/i.test(x.lang))) : (vs.find(x => /^hi-IN/i.test(x.lang)) || vs.find(x => /^ur/i.test(x.lang)) || vs.find(x => /^en/i.test(x.lang))));
+  const parts = (clean.replace(/\bkg\b/gi, 'kilo').match(/[^.!?۔\n]+[.!?۔]*/g) || [clean]).reduce((a, s) => {s = s.trim(); if (!s) return a; if (a.length && (a[a.length - 1] + ' ' + s).length < 160) a[a.length - 1] += ' ' + s; else a.push(s); return a}, []);
+  parts.forEach((s, i) => {const u = new SpeechSynthesisUtterance(s); if (v){u.voice = v; u.lang = v.lang} else u.lang = urdu ? 'ur-PK' : (L === 'en' ? 'en-US' : 'hi-IN'); u.rate = .98; if (i === 0) u.onstart = () => kState('talk'); if (i === parts.length - 1) u.onend = () => kState(''); u.onerror = () => kState(''); speechSynthesis.speak(u)});
+  clearInterval(kSpeakPhone.t); kSpeakPhone.t = setInterval(() => {if (!speechSynthesis.speaking){clearInterval(kSpeakPhone.t); return} if (speechSynthesis.paused) speechSynthesis.resume()}, 4000);
 }
 // recorder with auto-stop on silence -> 16 kHz WAV -> Gemini (understands Urdu/Roman/English mix)
 let kR = null;
 function kStop(cancel){if (!kR) return; kR.cancel = !!cancel; try {kR.rec.state === 'recording' && kR.rec.stop()} catch (e){}}
 async function kRec(){
   if (kR){kStop(false); return} if (kBusy) return;
-  if (window.speechSynthesis) speechSynthesis.cancel();
+  kStopAll();
   let stream; try {stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true, channelCount:1}})}
   catch (e){$('#kst').textContent = 'Mic ki ijazat dein (browser settings) — ya likh kar poochein.'; return}
   const ac = new (window.AudioContext || window.webkitAudioContext)(), an = ac.createAnalyser(); an.fftSize = 1024; ac.createMediaStreamSource(stream).connect(an);
@@ -1451,152 +1471,339 @@ async function chPull(){
 setInterval(() => {if (me && !document.hidden && chConv && $('#v-c').classList.contains('on')) chPull()}, 4000);
 setInterval(async () => {if (!me || document.hidden) return; await chatLoad(); if ($('#v-c').classList.contains('on')) chList()}, 20000);
 
-/* ---------- Supply chain: Factory ↔ shops (orders + stock) ---------- */
+/* ---------- Supply chain v2: one-page sync (Factory ↔ shops) — orders, stock, baat-cheet, live ---------- */
 const SCS = {requested:['Request', '#d97706'], accepted:['Accept', '#2563eb'], production:['Production', '#7c3aed'], dispatched:['Rawana', '#0891b2'], received:['Mil gaya', '#16a34a'], cancelled:['Cancel', '#6b7280']};
 const SCFLOW = ['requested', 'accepted', 'production', 'dispatched', 'received'];
-let SCL = [], SCO = [], SCST = [], SCEV = {}, scTab = 'active', scLoc = st.get('scloc', ''), scT = null, scBusy = false;
+const SCV = {s1:'factory', s2:'mega', s3:'lee'};
+let SCL = [], SCO = [], SCST = [], SCM = [], SCLOG = [], SCEV = [], scTab = st.get('sctab', 'orders'), scOTab = 'active', scLoc = st.get('scloc', ''), scBusy = false, scRT = null, scLoaded = 0, scSeen = st.get('scseen', 0), scTo = 'all';
 const scName = id => (SCL.find(l => l.id === id) || {}).name || id || '';
 const scWho = id => {if (me && id === me.id) return 'Aap'; const p = (CP || []).find(p => p.id === id); return p ? p.name : 'Staff'};
 const scW = k => {const p = P.find(p => p.key === k); return p ? +p.weight || 0 : 0};
-const scAgo = s => {const m = Math.round((Date.now() - new Date(s)) / 60000); return m < 1 ? 'abhi' : m < 60 ? m + ' min pehle' : m < 1440 ? Math.round(m / 60) + ' ghante pehle' : new Date(s).toLocaleDateString('en-GB', {day:'numeric', month:'short'})};
-const SCV = {s1:'factory', s2:'mega', s3:'lee'};
-async function scLoad(){
-  if (!me) return;
-  const [l, o, s] = await Promise.all([sb.from('sc_locations').select('*').order('sort'), sb.from('sc_orders').select('*').order('created_at', {ascending:false}).limit(300), sb.from('sc_stock').select('*').order('product_name')]);
-  if (l.error) throw l.error;
-  SCL = l.data || []; SCO = o.data || []; SCST = s.data || [];
-  if (!(CP || []).length) try {const p = await sb.rpc('chat_people'); CP = p.data || []} catch (e){}
-  if (!scLoc && me.sc_loc) scLoc = me.sc_loc;
-}
-function scProdList(){return `<datalist id="scProds">${P.slice(0, 3000).map(p => `<option value="${esc(p.name)}">`).join('')}</datalist>`}
-const scFind = nm => {const n = String(nm || '').trim().toUpperCase(); return P.find(p => String(p.name).toUpperCase() === n) || null};
+const scAgo = s => {const m = Math.round((Date.now() - new Date(s)) / 60000); return m < 1 ? 'abhi' : m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' ghante' : new Date(s).toLocaleDateString('en-GB', {day:'numeric', month:'short'})};
+const scOpenO = o => !['received', 'cancelled'].includes(o.status);
+const scIco = id => {const l = SCL.find(l => l.id === id); return ic(l && l.kind === 'factory' ? 'factory' : id === 'lee' ? 'building' : 'store', 18)};
+const scPush = (kind, id) => {try {if (sb.functions && id) sb.functions.invoke('sc-push', {body:{kind, id}}).catch(() => {})} catch (e){}};
+const scVib = n => {try {navigator.vibrate && navigator.vibrate(n)} catch (e){}};
 
-/* stock page for one location (Factory / Mega / Lee) */
-function stockViews(){for (const id of Object.keys(SCV)){const el = $('#v-' + id); if (el && !el.dataset.sc) el.innerHTML = `<div class="sc-load note">Load ho raha hai…</div>`}}
+/* product search: "hino 90x14 18" → har token key/name mein ho */
+const scTok = s => (String(s || '').toUpperCase().replace(/SPACERS?|SPCR/g, 'SP').match(/[A-Z]+|\d+(?:\.\d+)?/g) || []).map(x => /^\d/.test(x) ? String(+x) : x);
+function scSearch(q, n = 8){
+  const qt = scTok(q); if (!qt.length) return [];
+  const out = [];
+  for (const p of P){
+    const kt = (p.key || '').split(' '), nm = String(p.name).toUpperCase(); let ok = true, sc = 0;
+    for (const t of qt){const i = kt.indexOf(t); if (i >= 0) sc += 3; else if (nm.includes(t)) sc += 1; else {ok = false; break}}
+    if (!ok) continue; if (nm.startsWith(qt[0])) sc += 2; sc += Math.min(3, Math.log10(1 + (+p.made || 0)));
+    out.push([sc, p]);
+  }
+  return out.sort((a, b) => b[0] - a[0]).slice(0, n).map(x => x[1]);
+}
+
+async function scLoad(force){
+  if (!me) return;
+  if (!force && Date.now() - scLoaded < 4000) return;
+  const [l, o, s, m, g, e] = await Promise.all([
+    sb.from('sc_locations').select('*').order('sort'),
+    sb.from('sc_orders').select('*').order('created_at', {ascending:false}).limit(300),
+    sb.from('sc_stock').select('*').order('product_name'),
+    sb.from('sc_msgs').select('*').order('at', {ascending:false}).limit(200),
+    sb.from('sc_stock_log').select('*').order('at', {ascending:false}).limit(120),
+    sb.from('sc_events').select('*').order('at', {ascending:false}).limit(200)]);
+  if (l.error) throw l.error;
+  SCL = l.data || []; SCO = o.data || []; SCST = s.data || []; SCM = m.data || []; SCLOG = g.data || []; SCEV = e.data || []; scLoaded = Date.now();
+  if (!(CP || []).length) try {const p = await sb.rpc('chat_people'); CP = p.data || []} catch (x){}
+  if (!scLoc && me.sc_loc) {scLoc = me.sc_loc; st.set('scloc', scLoc)}
+  scLive(); scBadge();
+}
+/* realtime: sab screens par foran update */
+function scLive(){
+  if (scRT || !sb.channel) return;
+  let t = null; const redraw = () => {clearTimeout(t); t = setTimeout(() => {scBadge(); scRedraw()}, 350)};
+  const up = (arr, row, key) => {const i = arr.findIndex(x => key(x) === key(row)); if (i >= 0) arr[i] = row; else arr.unshift(row)};
+  try {
+    scRT = sb.channel('kk-sc')
+      .on('postgres_changes', {event:'*', schema:'public', table:'sc_orders'}, p => {
+        if (p.eventType === 'DELETE') SCO = SCO.filter(o => o.id !== p.old.id); else {
+          const isNew = p.eventType === 'INSERT' && !SCO.some(o => o.id === p.new.id); up(SCO, p.new, x => x.id);
+          if (p.new.created_by !== (me && me.id) && (!scLoc || [p.new.from_loc, p.new.to_loc].includes(scLoc))){toast((isNew ? '📦 Naya order: ' : '🔄 ' + (SCS[p.new.status] || [p.new.status])[0] + ': ') + p.new.product_name); scVib([20, 40, 20])}
+        } redraw()})
+      .on('postgres_changes', {event:'*', schema:'public', table:'sc_stock'}, p => {if (p.eventType !== 'DELETE'){up(SCST, p.new, x => x.loc + '|' + x.product_key)} redraw()})
+      .on('postgres_changes', {event:'INSERT', schema:'public', table:'sc_msgs'}, p => {if (!SCM.some(m => m.id === p.new.id)) SCM.unshift(p.new); if (p.new.by_user !== (me && me.id)){toast('💬 ' + scWho(p.new.by_user) + ': ' + p.new.body.slice(0, 60)); scVib(15)} redraw(); scThreadRefresh(p.new.order_id)})
+      .on('postgres_changes', {event:'INSERT', schema:'public', table:'sc_events'}, p => {if (!SCEV.some(e => e.id === p.new.id)) SCEV.unshift(p.new); redraw()})
+      .subscribe(s => {const d = $('#scLive'); if (d) d.classList.toggle('on', s === 'SUBSCRIBED')});
+  } catch (e){scRT = null}
+}
+function scRedraw(){
+  if ($('#v-sc') && $('#v-sc').classList.contains('on')) scDraw();
+  for (const v of Object.keys(SCV)) if ($('#v-' + v) && $('#v-' + v).classList.contains('on')) stockDraw(v, SCV[v], (($('#v-' + v).querySelector('.sc-q') || {}).value) || '');
+  if ($('#scSheet') && $('#scSheet').classList.contains('on') && $('#scSheet').dataset.o) scDetail($('#scSheet').dataset.o, true);
+  if (window.KK_home && $('#v-h') && $('#v-h').classList.contains('on')) KK_home();
+}
+/* badge: mere liye naye kaam */
+function scMine(){return SCO.filter(o => scOpenO(o) && (!scLoc ? true : (o.to_loc === scLoc && ['requested', 'accepted', 'production'].includes(o.status)) || (o.from_loc === scLoc && o.status === 'dispatched')))}
+function scBadge(){
+  const n = scMine().length, nm = SCM.filter(m => new Date(m.at).getTime() > scSeen && m.by_user !== (me && me.id)).length;
+  $$('.sc-bdg').forEach(b => {b.textContent = n + nm; b.classList.toggle('hide', !(n + nm))});
+}
+function stockViews(){for (const id of Object.keys(SCV)){const el = $('#v-' + id); if (el && !el.dataset.sc) el.innerHTML = `<div class="sc-load"><div class="sc-spin"></div>Load ho raha hai…</div>`}}
+const scErr = (el, e) => {el.innerHTML = `<div class="card" style="margin-top:14px"><p class="bad">Data load nahi hua: ${esc(e.message || e)}</p><button class="btn full sc-retry">Dobara try karo</button></div>`; el.querySelector('.sc-retry').onclick = () => {el.dataset.sc = ''; view(el.id.slice(2))}};
+
+/* ---------- stock page (Factory / Mega / Lee) ---------- */
 async function stockOpen(v){
-  const el = $('#v-' + v), loc = SCV[v]; if (!el) return;
-  try {await scLoad()} catch (e){el.innerHTML = `<div class="card"><p class="bad">${esc(e.message)}</p></div>`; return}
-  el.dataset.sc = 1; const q = (el.querySelector('.sc-q') || {}).value || '';
-  stockDraw(v, loc, q);
+  const el = $('#v-' + v); if (!el) return;
+  try {await scLoad()} catch (e){scErr(el, e); return}
+  el.dataset.sc = 1; stockDraw(v, SCV[v], '');
 }
 function stockDraw(v, loc, q){
-  const el = $('#v-' + v), rows = SCST.filter(r => r.loc === loc), ql = q.trim().toLowerCase();
-  const shown = rows.filter(r => !ql || r.product_name.toLowerCase().includes(ql)).sort((a, b) => b.qty - a.qty);
-  const tq = rows.reduce((s, r) => s + r.qty, 0), tw = rows.reduce((s, r) => s + r.qty * scW(r.product_key), 0);
-  const act = SCO.filter(o => (o.from_loc === loc || o.to_loc === loc) && !['received', 'cancelled'].includes(o.status));
-  el.innerHTML = `<header class="pg-h"><button class="pg-b" type="button" aria-label="Home">${ic('arrowLeft', 18)}</button><div><h1>${esc(scName(loc))}</h1><p>Stock aur orders</p></div></header>
-  <div class="sc-kpi"><div><b>${fmt(rows.length, 0)}</b><small>Products</small></div><div><b>${fmt(tq, 0)}</b><small>Kul pieces</small></div><div><b>${fmt(tw / 1000, 1)}</b><small>Ton (andaza)</small></div><div><b>${act.length}</b><small>Chalte orders</small></div></div>
-  <div class="card sc-add"><b>Stock likho / badlo</b><div class="sc-row"><input class="sc-pn" list="scProds" placeholder="Product (search)…"><input class="sc-pq" type="number" inputmode="numeric" min="0" placeholder="Ginti"><button class="btn sc-ps">Save</button></div><div class="note sc-msg"></div>${scProdList()}</div>
-  <div class="sbox"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input class="sc-q" type="search" placeholder="Stock mein dhoondo…" value="${esc(q)}"></div>
-  <div class="sc-list">${shown.length ? shown.map(r => `<div class="sc-it"><div class="sc-n"><b>${esc(r.product_name)}</b><small>${scW(r.product_key) ? fmt(r.qty * scW(r.product_key), 0) + ' kg · ' : ''}${esc(scAgo(r.updated_at))}</small></div><input type="number" inputmode="numeric" min="0" value="${r.qty}" data-k="${esc(r.product_key)}" data-n="${esc(r.product_name)}" aria-label="ginti"></div>`).join('') : `<p class="note" style="text-align:center;padding:18px 0">${rows.length ? 'Kuch nahi mila' : 'Abhi is jagah ka stock nahi likha gaya. Upar se product chun kar ginti likhein.'}</p>`}</div>
-  ${act.length ? `<h3 class="sc-h3">Chalte orders</h3>${act.map(scCard).join('')}` : ''}
-  <button class="btn dark full sc-goall" style="margin-top:14px">${ic('chart', 18)} Supply chain — saare orders</button>`;
+  const el = $('#v-' + v); if (!el) return;
+  const rows = SCST.filter(r => r.loc === loc), ql = q.trim();
+  const qt = scTok(ql), shown = rows.filter(r => !qt.length || qt.every(t => (r.product_key || '').split(' ').includes(t) || r.product_name.toUpperCase().includes(t))).sort((a, b) => (a.qty === 0) - (b.qty === 0) || b.qty - a.qty);
+  const tq = rows.reduce((s, r) => s + r.qty, 0), tw = rows.reduce((s, r) => s + r.qty * scW(r.product_key), 0), zero = rows.filter(r => !r.qty).length;
+  const act = SCO.filter(o => (o.from_loc === loc || o.to_loc === loc) && scOpenO(o));
+  const hist = SCLOG.filter(h => h.loc === loc).slice(0, 25);
+  const focus = document.activeElement && document.activeElement.classList.contains('sc-q');
+  el.innerHTML = `<header class="pg-h"><button class="pg-b" type="button" aria-label="Home">${ic('arrowLeft', 18)}</button><div><h1>${esc(scName(loc))}</h1><p><span class="sc-dotlive" id="scLive2"></span> Stock · live</p></div></header>
+  <div class="sc-hero">${scIco(loc)}<div><small>Kul stock</small><b>${fmt(tq, 0)} <i>pcs</i></b><span>${fmt(tw / 1000, 2)} ton andazan · ${fmt(rows.length, 0)} products${zero ? ` · <em>${zero} khatam</em>` : ''}</span></div></div>
+  <button class="sc-big" type="button" data-addstock="${loc}">${ic('box', 22)}<span><b>Stock likho</b><small>Ginti, aaya (+) ya gaya (−) — tez tareeqa</small></span><i>＋</i></button>
+  <div class="sbox"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input class="sc-q" type="search" placeholder="Is jagah ke stock mein dhoondo…" value="${esc(q)}"></div>
+  <div class="sc-list">${shown.length ? shown.map(r => `<div class="sc-it${r.qty ? '' : ' zero'}" data-k="${esc(r.product_key)}"><div class="sc-n"><b>${esc(r.product_name)}</b><small>${r.qty ? (scW(r.product_key) ? fmt(r.qty * scW(r.product_key), 0) + ' kg · ' : '') : '<em>Khatam</em> · '}${esc(scAgo(r.updated_at))}</small></div><div class="sc-step"><button data-d="-1" aria-label="kam">−</button><span>${fmt(r.qty, 0)}</span><button data-d="1" aria-label="zyada">+</button></div></div>`).join('') : `<div class="sc-empty">${ic('box', 34)}<p>${rows.length ? 'Kuch nahi mila' : 'Abhi is jagah ka stock nahi likha gaya.'}</p>${rows.length ? '' : `<button class="btn" data-addstock="${loc}">Pehla stock likho</button>`}</div>`}</div>
+  ${act.length ? `<h3 class="sc-h3">Chalte orders <span>${act.length}</span></h3>${act.map(scCard).join('')}` : ''}
+  ${hist.length ? `<details class="sc-histbox"><summary>Stock ki tareekh (aakhri ${hist.length})</summary>${hist.map(h => `<div><b>${esc(h.product_name)}</b><span>${h.old_qty == null ? 'naya' : fmt(h.old_qty, 0)} → <b>${fmt(h.new_qty, 0)}</b> <em class="${h.old_qty == null || h.new_qty >= h.old_qty ? 'up' : 'dn'}">${h.old_qty == null ? '' : (h.new_qty >= h.old_qty ? '+' : '') + fmt(h.new_qty - h.old_qty, 0)}</em></span><small>${esc(scWho(h.by_user))} · ${esc(scAgo(h.at))}</small></div>`).join('')}</details>` : ''}
+  <button class="btn dark full sc-goall" style="margin-top:14px">${ic('chart', 18)} Supply chain — poori chain</button>`;
   el.querySelector('.pg-b').onclick = () => view('h');
   el.querySelector('.sc-goall').onclick = () => view('sc');
-  const sq = el.querySelector('.sc-q'); sq.oninput = () => {clearTimeout(sq._t); sq._t = setTimeout(() => {stockDraw(v, loc, sq.value); const n = $('#v-' + v).querySelector('.sc-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length)}, 250)};
-  el.querySelector('.sc-ps').onclick = async () => {
-    const p = scFind(el.querySelector('.sc-pn').value), n = +el.querySelector('.sc-pq').value, m = el.querySelector('.sc-msg');
-    if (!p){m.innerHTML = '<span class="bad">List mein se product chunein</span>'; return}
-    if (!(n >= 0) || el.querySelector('.sc-pq').value === ''){m.innerHTML = '<span class="bad">Ginti likhein</span>'; return}
-    const r = await sb.rpc('sc_stock_set', {l:loc, k:p.key, nm:p.name, q:Math.round(n)});
-    if (r.error){m.innerHTML = `<span class="bad">${esc(r.error.message)}</span>`; return}
-    toast('Stock save ho gaya ✓'); await scLoad(); stockDraw(v, loc, '');
-  };
-  el.querySelectorAll('.sc-it input').forEach(i => i.onchange = async () => {
-    const r = await sb.rpc('sc_stock_set', {l:loc, k:i.dataset.k, nm:i.dataset.n, q:Math.max(0, Math.round(+i.value || 0))});
-    if (r.error){toast(r.error.message); return} toast('Update ho gaya ✓'); const x = SCST.find(s => s.loc === loc && s.product_key === i.dataset.k); if (x){x.qty = Math.max(0, Math.round(+i.value || 0)); x.updated_at = new Date().toISOString()}
+  if (scRT) $('#scLive2').classList.add('on');
+  el.querySelectorAll('[data-addstock]').forEach(b => b.onclick = () => scStockSheet(b.dataset.addstock));
+  const sq = el.querySelector('.sc-q'); if (focus){sq.focus(); sq.setSelectionRange(sq.value.length, sq.value.length)}
+  sq.oninput = () => {clearTimeout(sq._t); sq._t = setTimeout(() => stockDraw(v, loc, sq.value), 220)};
+  /* +/- seedha list se: tap-tap jama karke 0.8s baad save */
+  el.querySelectorAll('.sc-it').forEach(it => {
+    const r = SCST.find(s => s.loc === loc && s.product_key === it.dataset.k); if (!r) return; let n = r.qty, t = null;
+    const sp = it.querySelector('.sc-step span');
+    it.querySelectorAll('.sc-step button').forEach(b => b.onclick = e => {e.stopPropagation(); n = Math.max(0, n + +b.dataset.d); sp.textContent = fmt(n, 0); it.classList.add('dirty'); scVib(6); clearTimeout(t); t = setTimeout(async () => {const res = await sb.rpc('sc_stock_set', {l:loc, k:r.product_key, nm:r.product_name, q:n}); it.classList.remove('dirty'); if (res.error){toast(res.error.message); sp.textContent = fmt(r.qty, 0); n = r.qty; return} r.qty = n; r.updated_at = new Date().toISOString(); toast('Save ✓ ' + r.product_name + ' = ' + n)}, 800)});
+    it.querySelector('.sc-n').onclick = () => scStockSheet(loc, r.product_key);
   });
-  scBind(el, () => stockOpen(v));
+  scBind(el);
 }
 
-/* one order card */
-function scCard(o){
-  const s = SCS[o.status] || [o.status, '#666'], i = SCFLOW.indexOf(o.status), closed = ['received', 'cancelled'].includes(o.status);
-  const admin = me && me.role === 'admin', atTo = admin || !scLoc || scLoc === o.to_loc, atFrom = admin || !scLoc || scLoc === o.from_loc;
-  const btns = [];
-  if (!closed){
-    if (o.status === 'requested' && atTo) btns.push(['accepted', 'Accept karo']);
-    if (['requested', 'accepted'].includes(o.status) && atTo) btns.push(['production', 'Production mein']);
-    if (['accepted', 'production'].includes(o.status) && atTo) btns.push(['dispatched', 'Rawana kar diya']);
-    if (o.status === 'dispatched' && atFrom) btns.push(['received', 'Maal mil gaya ✓']);
-    if (['requested', 'accepted'].includes(o.status) && (atFrom || atTo)) btns.push(['cancelled', 'Cancel']);
+/* ---------- PHONE STOCK SHEET (tez entry) ---------- */
+let scSS = {loc:'', mode:st.get('scmode', 'set'), p:null, n:0, done:[]};
+function scStockSheet(loc, key){
+  scSS.loc = loc || scLoc || 'factory'; scSS.p = key ? (P.find(p => p.key === key) || (() => {const r = SCST.find(s => s.product_key === key); return r ? {key, name:r.product_name, grp:''} : null})()) : null; scSS.n = 0; scSS.done = [];
+  let ov = $('#scStk'); if (!ov){document.body.insertAdjacentHTML('beforeend', '<div class="sc-ov" id="scStk"><div class="sc-sh sc-stksh" role="dialog" aria-label="Stock likho"></div></div>'); ov = $('#scStk'); ov.onclick = e => {if (e.target === ov) scStkClose()}}
+  ov.classList.add('on'); document.body.classList.add('lock'); scStkDraw(true);
+}
+function scStkClose(){const ov = $('#scStk'); if (ov) ov.classList.remove('on'); document.body.classList.remove('lock'); if (scSS.done.length) scRedraw()}
+const scCur = () => {const r = scSS.p && SCST.find(s => s.loc === scSS.loc && s.product_key === scSS.p.key); return r ? r.qty : 0};
+const scNew = () => {const c = scCur(), n = Math.max(0, Math.round(+scSS.n || 0)); return scSS.mode === 'set' ? n : scSS.mode === 'in' ? c + n : Math.max(0, c - n)};
+function scStkDraw(first){
+  const sh = $('#scStk .sc-sh'), p = scSS.p, c = scCur(), MODES = [['set', 'Ginti', 'Jitna rakha hai'], ['in', 'Aaya +', 'Maal aaya'], ['out', 'Gaya −', 'Maal gaya']];
+  const recent = st.get('screc', []).map(k => P.find(p => p.key === k)).filter(Boolean).slice(0, 6);
+  sh.innerHTML = `<div class="sc-grab"></div>
+  <div class="sh-h"><div><div class="g">${ic('box', 13)} Stock likho</div><h2>${esc(scName(scSS.loc))}</h2></div><button class="ib" id="scStkX" aria-label="Band karo">✕</button></div>
+  <div class="sc-locs">${SCL.map(l => `<button data-l="${l.id}" class="${l.id === scSS.loc ? 'on' : ''}">${scIco(l.id)}<span>${esc(l.name)}</span></button>`).join('')}</div>
+  <div class="sc-modes">${MODES.map(([m, a, b]) => `<button data-m="${m}" class="${m === scSS.mode ? 'on' : ''} m-${m}"><b>${a}</b><small>${b}</small></button>`).join('')}</div>
+  ${p ? `<div class="sc-pick"><div class="sc-pn2"><small>${esc(p.grp || '')}</small><b>${esc(p.name)}</b><span>Abhi: <b>${fmt(c, 0)}</b> pcs${scW(p.key) ? ' · 1 = ' + fmt(scW(p.key), 1) + ' kg' : ''}</span></div><button class="mini" id="scChg">Badlo</button></div>
+    <div class="sc-num"><button class="sc-pm" data-d="-1" aria-label="kam">−</button><input id="scN" type="number" inputmode="numeric" min="0" value="${scSS.n || ''}" placeholder="0"><button class="sc-pm" data-d="1" aria-label="zyada">+</button></div>
+    <div class="sc-chips">${[1, 5, 10, 20, 50, 100].map(x => `<button data-a="${x}">+${x}</button>`).join('')}<button data-a="0" class="clr">0</button></div>
+    <div class="sc-res">${scSS.mode === 'set' ? 'Naya stock' : scSS.mode === 'in' ? fmt(c, 0) + ' + ' + fmt(+scSS.n || 0, 0) + ' =' : fmt(c, 0) + ' − ' + fmt(+scSS.n || 0, 0) + ' ='} <b id="scResN">${fmt(scNew(), 0)}</b> pcs${scW(p.key) ? ` <small>(${fmt(scNew() * scW(p.key), 0)} kg)</small>` : ''}</div>
+    <div class="sc-acts"><button class="btn ghost" id="scSave1">Save</button><button class="btn" id="scSaveN">Save + agla ➜</button></div>`
+  : `<div class="sbox sc-ssearch"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="scSq" type="search" autocomplete="off" placeholder="Product: hino 90x14 18…">${SR ? '<button class="qmic" id="scMic" aria-label="Bol kar">🎙️</button>' : ''}</div>
+    <div class="sc-sres" id="scSres">${recent.length ? `<small class="sc-lbl">Haal hi mein</small>${recent.map(p => `<button data-k="${esc(p.key)}"><b>${esc(p.name)}</b><small>${esc(p.grp || '')} · abhi ${fmt((SCST.find(s => s.loc === scSS.loc && s.product_key === p.key) || {qty:0}).qty, 0)}</small></button>`).join('')}` : '<p class="note" style="text-align:center;padding:14px 0">Size, patti ya gaari ka naam likhein — jaise <b>hino 90x14 18</b> ya <b>mazda 15</b></p>'}</div>`}
+  ${scSS.done.length ? `<div class="sc-done"><small class="sc-lbl">Is dafa save hue (${scSS.done.length})</small>${scSS.done.slice().reverse().slice(0, 6).map((d, i) => `<div><span>${esc(d.name)}</span><b>${fmt(d.from, 0)} → ${fmt(d.to, 0)}</b>${i === 0 ? '<button class="mini" id="scUndo">Wapas</button>' : ''}</div>`).join('')}</div>` : ''}`;
+  $('#scStkX').onclick = scStkClose;
+  sh.querySelectorAll('.sc-locs button').forEach(b => b.onclick = () => {scSS.loc = b.dataset.l; scStkDraw()});
+  sh.querySelectorAll('.sc-modes button').forEach(b => b.onclick = () => {scSS.mode = b.dataset.m; st.set('scmode', scSS.mode); scStkDraw(); scVib(5)});
+  const und = $('#scUndo'); if (und) und.onclick = async () => {const d = scSS.done.pop(); const r = await sb.rpc('sc_stock_set', {l:d.loc, k:d.key, nm:d.name, q:d.from}); if (r.error){toast(r.error.message); scSS.done.push(d); return} const x = SCST.find(s => s.loc === d.loc && s.product_key === d.key); if (x) x.qty = d.from; toast('Wapas ho gaya'); scStkDraw()};
+  if (!p){
+    const sq = $('#scSq'), res = $('#scSres');
+    const pickBind = () => res.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {scSS.p = P.find(p => p.key === b.dataset.k); scSS.n = scSS.mode === 'set' ? scCur() || '' : ''; scVib(8); scStkDraw(true)});
+    pickBind();
+    sq.oninput = () => {const r = scSearch(sq.value, 10); if (!sq.value.trim()) return; res.innerHTML = r.length ? r.map(p => {const h = SCST.find(s => s.loc === scSS.loc && s.product_key === p.key); return `<button data-k="${esc(p.key)}"><b>${esc(p.name)}</b><small>${esc(p.grp || '')}${h ? ' · abhi ' + fmt(h.qty, 0) : ' · naya'}${scW(p.key) ? ' · ' + fmt(scW(p.key), 1) + ' kg' : ''}</small></button>`}).join('') : '<p class="note" style="text-align:center;padding:14px 0">Koi product nahi mila — size ya naam badal kar dekhein</p>'; pickBind()};
+    if (first) setTimeout(() => sq.focus(), 250);
+    const mic = $('#scMic'); if (mic) mic.onclick = () => {try {const r = new SR(); r.lang = 'en-IN'; r.interimResults = false; mic.classList.add('on'); r.onresult = e => {sq.value = e.results[0][0].transcript.replace(/\bby\b/gi, 'x'); sq.oninput()}; r.onend = () => mic.classList.remove('on'); r.onerror = () => {mic.classList.remove('on'); toast('Mic se nahi suna — likh dein')}; r.start()} catch (e){toast('Mic nahi chala')}};
+    return;
   }
-  const w = scW(o.product_key) * o.qty;
-  return `<div class="sc-card${o.urgent ? ' urg' : ''}${closed ? ' done' : ''}" data-o="${o.id}">
-    <div class="sc-top"><span class="sc-st" style="--c:${s[1]}">${esc(s[0])}</span>${o.urgent ? '<span class="sc-u">⚡ Urgent</span>' : ''}<small>${esc(scAgo(o.updated_at || o.created_at))}</small></div>
-    <div class="sc-p"><b>${esc(o.product_name)}</b><span>${o.qty} pcs${w ? ' · ' + fmt(w, 0) + ' kg' : ''}</span></div>
-    <div class="sc-route">${esc(scName(o.to_loc))} <i>→</i> ${esc(scName(o.from_loc))}<small>Mangwaya: ${esc(scWho(o.created_by))}</small></div>
-    ${o.status !== 'cancelled' ? `<div class="sc-flow">${SCFLOW.map((f, j) => `<i class="${j <= i ? 'on' : ''}" title="${esc(SCS[f][0])}"></i>`).join('')}</div>` : ''}
-    ${o.note ? `<p class="sc-note">📝 ${esc(o.note)}</p>` : ''}
-    ${btns.length ? `<div class="sc-btns">${btns.map(([st2, l]) => `<button class="mini${st2 === 'cancelled' ? ' ghost' : ' pri'}" data-st="${st2}">${esc(l)}</button>`).join('')}</div>` : ''}
-    <button class="sc-hist" data-h="${o.id}">Tareekh dekho ▾</button><div class="sc-ev" id="ev-${o.id}"></div>
+  const ni = $('#scN'), upd = () => {scSS.n = ni.value; const c2 = scCur(); $('#scResN').textContent = fmt(scNew(), 0); const rs = sh.querySelector('.sc-res'); rs.firstChild.nodeValue = (scSS.mode === 'set' ? 'Naya stock' : scSS.mode === 'in' ? fmt(c2, 0) + ' + ' + fmt(+scSS.n || 0, 0) + ' =' : fmt(c2, 0) + ' − ' + fmt(+scSS.n || 0, 0) + ' =') + ' '; const k = rs.querySelector('small'); if (k) k.textContent = `(${fmt(scNew() * scW(p.key), 0)} kg)`};
+  ni.oninput = upd; if (first) setTimeout(() => {ni.focus(); ni.select()}, 250);
+  sh.querySelectorAll('.sc-pm').forEach(b => b.onclick = () => {ni.value = Math.max(0, (+ni.value || 0) + +b.dataset.d); upd(); scVib(5)});
+  sh.querySelectorAll('.sc-chips button').forEach(b => b.onclick = () => {ni.value = +b.dataset.a ? (+ni.value || 0) + +b.dataset.a : 0; upd(); scVib(5)});
+  $('#scChg').onclick = () => {scSS.p = null; scSS.n = 0; scStkDraw(true)};
+  const save = async next => {
+    if (ni.value === '' && scSS.mode === 'set'){toast('Ginti likhein'); ni.focus(); return}
+    if (scSS.mode !== 'set' && !(+ni.value > 0)){toast('Kitne aaye / gaye — likhein'); ni.focus(); return}
+    const from = scCur(), to = scNew(); $('#scSave1').disabled = $('#scSaveN').disabled = true;
+    const r = await sb.rpc('sc_stock_set', {l:scSS.loc, k:p.key, nm:p.name, q:to});
+    if (r.error){toast(r.error.message); $('#scSave1').disabled = $('#scSaveN').disabled = false; return}
+    const x = SCST.find(s => s.loc === scSS.loc && s.product_key === p.key); if (x){x.qty = to; x.updated_at = new Date().toISOString()} else SCST.push({loc:scSS.loc, product_key:p.key, product_name:p.name, qty:to, updated_at:new Date().toISOString()});
+    scSS.done.push({loc:scSS.loc, key:p.key, name:p.name, from, to}); st.set('screc', [p.key, ...st.get('screc', []).filter(k => k !== p.key)].slice(0, 8));
+    scVib([10, 30, 10]); toast(`✓ ${p.name}: ${fmt(from, 0)} → ${fmt(to, 0)}`);
+    if (next){scSS.p = null; scSS.n = 0; scStkDraw(true)} else scStkClose();
+  };
+  $('#scSave1').onclick = () => save(false); $('#scSaveN').onclick = () => save(true);
+  ni.onkeydown = e => {if (e.key === 'Enter'){e.preventDefault(); save(true)}};
+}
+
+/* ---------- order card + detail sheet (thread) ---------- */
+function scCard(o){
+  const s = SCS[o.status] || [o.status, '#666'], i = SCFLOW.indexOf(o.status), closed = !scOpenO(o), w = scW(o.product_key) * o.qty;
+  const nm = SCM.filter(m => m.order_id === o.id).length, mine = scMine().some(x => x.id === o.id);
+  return `<div class="sc-card${o.urgent ? ' urg' : ''}${closed ? ' done' : ''}${mine ? ' mine' : ''}" data-o="${o.id}" role="button" tabindex="0">
+    <div class="sc-top"><span class="sc-st" style="--c:${s[1]}">${esc(s[0])}</span>${o.urgent ? '<span class="sc-u">⚡ Urgent</span>' : ''}${mine ? '<span class="sc-my">Aap ki baari</span>' : ''}<small>${esc(scAgo(o.updated_at || o.created_at))}</small></div>
+    <div class="sc-p"><b>${esc(o.product_name)}</b><span>${fmt(o.qty, 0)} pcs${w ? '<small>' + fmt(w, 0) + ' kg</small>' : ''}</span></div>
+    <div class="sc-route">${esc(scName(o.to_loc))} <i>→</i> ${esc(scName(o.from_loc))}<small>Mangwaya: ${esc(scWho(o.created_by))}${nm ? ` · 💬 ${nm}` : ''}</small></div>
+    ${o.status !== 'cancelled' ? `<div class="sc-flow">${SCFLOW.map((f, j) => `<i class="${j <= i ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+    ${scBtns(o)}
   </div>`;
 }
-function scBind(root, again){
-  root.querySelectorAll('.sc-card [data-st]').forEach(b => b.onclick = async () => {
-    if (scBusy) return; const id = b.closest('.sc-card').dataset.o, stt = b.dataset.st;
-    if (stt === 'cancelled' && b.dataset.c !== '1'){b.dataset.c = '1'; b.textContent = 'Pakka cancel?'; return}
-    let note = null; if (stt === 'dispatched'){note = prompt('Gaari / bilty number ya note (optional):', '') || null}
-    scBusy = true; b.disabled = true;
-    const r = await sb.rpc('sc_set_status', {oid:id, st:stt, n:note}); scBusy = false;
-    if (r.error){toast(r.error.message); b.disabled = false; return}
-    toast(stt === 'received' ? 'Maal mil gaya — stock update ho gaya ✓' : 'Status: ' + SCS[stt][0] + ' ✓'); if (navigator.vibrate) navigator.vibrate(15); again();
-  });
-  root.querySelectorAll('.sc-hist').forEach(b => b.onclick = async () => {
-    const box = root.querySelector('#ev-' + b.dataset.h); if (box.innerHTML){box.innerHTML = ''; b.textContent = 'Tareekh dekho ▾'; return}
-    box.innerHTML = '<small class="note">…</small>';
-    const r = await sb.from('sc_events').select('*').eq('order_id', b.dataset.h).order('at');
-    box.innerHTML = (r.data || []).map(e => `<div><span class="sc-dot" style="--c:${(SCS[e.status] || [0, '#999'])[1]}"></span><b>${esc((SCS[e.status] || [e.status])[0])}</b> · ${esc(scWho(e.by_user))} · ${esc(new Date(e.at).toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}))}${e.note ? `<br><small>${esc(e.note)}</small>` : ''}</div>`).join('') || '<small class="note">Kuch nahi</small>';
-    b.textContent = 'Tareekh chhupao ▴';
-  });
+function scBtns(o){
+  if (!scOpenO(o)) return '';
+  const admin = me && me.role === 'admin', atTo = admin || !scLoc || scLoc === o.to_loc, atFrom = admin || !scLoc || scLoc === o.from_loc, b = [];
+  if (o.status === 'requested' && atTo) b.push(['accepted', 'Accept karo']);
+  if (['requested', 'accepted'].includes(o.status) && atTo) b.push(['production', 'Production mein']);
+  if (['accepted', 'production'].includes(o.status) && atTo) b.push(['dispatched', 'Rawana kar diya 🚚']);
+  if (o.status === 'dispatched' && atFrom) b.push(['received', 'Maal mil gaya ✓']);
+  if (['requested', 'accepted'].includes(o.status) && (atFrom || atTo)) b.push(['cancelled', 'Cancel']);
+  return b.length ? `<div class="sc-btns">${b.map(([s2, l]) => `<button class="mini${s2 === 'cancelled' ? ' ghost' : ' pri'}" data-st="${s2}">${esc(l)}</button>`).join('')}</div>` : '';
 }
+function scBind(root){
+  root.querySelectorAll('.sc-card').forEach(c => {c.onclick = e => {if (!e.target.closest('button')) scDetail(c.dataset.o)}; c.onkeydown = e => {if (e.key === 'Enter') scDetail(c.dataset.o)}});
+  root.querySelectorAll('.sc-card [data-st], .sc-dsh [data-st]').forEach(b => b.onclick = e => {e.stopPropagation(); scStatus(b, (b.closest('[data-o]') || {}).dataset.o)});
+}
+async function scStatus(b, id){
+  if (scBusy || !id) return; const stt = b.dataset.st;
+  if (stt === 'cancelled' && b.dataset.c !== '1'){b.dataset.c = '1'; b.textContent = 'Pakka cancel?'; return}
+  let note = null; if (stt === 'dispatched'){note = prompt('Gaari number / bilty / note (optional):', ''); if (note === null) return; note = note.trim() || null}
+  scBusy = true; b.disabled = true;
+  const r = await sb.rpc('sc_set_status', {oid:id, st:stt, n:note}); scBusy = false;
+  if (r.error){toast(r.error.message); b.disabled = false; return}
+  const o = SCO.find(x => x.id === id); if (o){o.status = stt; o.updated_at = new Date().toISOString()}
+  if (stt === 'received') try {await scLoad(true)} catch (e){}
+  toast(stt === 'received' ? '✓ Maal mil gaya — dono jagah stock update' : '✓ ' + SCS[stt][0]); scVib([10, 30, 10]); scPush('status', id); scRedraw();
+}
+function scDetail(id, keep){
+  const o = SCO.find(x => x.id === id); if (!o) return;
+  let ov = $('#scSheet'); if (!ov){document.body.insertAdjacentHTML('beforeend', '<div class="sc-ov" id="scSheet"><div class="sc-sh sc-dsh" role="dialog"></div></div>'); ov = $('#scSheet'); ov.onclick = e => {if (e.target === ov) scDClose()}}
+  const sh = ov.querySelector('.sc-sh'), draft = keep && $('#scTxt') ? $('#scTxt').value : '';
+  ov.dataset.o = id; sh.dataset.o = id;
+  const s = SCS[o.status], ev = SCEV.filter(e => e.order_id === id), ms = SCM.filter(m => m.order_id === id);
+  const items = [...ev.map(e => ({t:e.at, h:`<div class="sc-tl ev"><span class="sc-dot" style="--c:${(SCS[e.status] || [0, '#999'])[1]}"></span><div><b>${esc((SCS[e.status] || [e.status])[0])}</b> · ${esc(scWho(e.by_user))}${e.note ? `<p>📝 ${esc(e.note)}</p>` : ''}<small>${esc(new Date(e.at).toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}))}</small></div></div>`})),
+    ...ms.map(m => ({t:m.at, h:`<div class="sc-msg${m.by_user === (me && me.id) ? ' me' : ''}"><small>${esc(scWho(m.by_user))}${m.from_loc ? ' · ' + esc(scName(m.from_loc)) : ''}</small><p>${esc(m.body)}</p><time>${esc(scAgo(m.at))}</time></div>`}))].sort((a, b) => new Date(a.t) - new Date(b.t));
+  sh.innerHTML = `<div class="sc-grab"></div><div class="sh-h"><div><div class="g"><span class="sc-st" style="--c:${s[1]}">${esc(s[0])}</span>${o.urgent ? ' <span class="sc-u">⚡ Urgent</span>' : ''}</div><h2>${esc(o.product_name)}</h2></div><button class="ib" id="scDX" aria-label="Band karo">✕</button></div>
+    <div class="sc-dinfo"><div><small>Ginti</small><b>${fmt(o.qty, 0)} pcs</b></div><div><small>Wazan</small><b>${scW(o.product_key) ? fmt(o.qty * scW(o.product_key), 0) + ' kg' : '—'}</b></div><div><small>Raasta</small><b>${esc(scName(o.to_loc))} → ${esc(scName(o.from_loc))}</b></div></div>
+    ${o.status !== 'cancelled' ? `<div class="sc-flow sc-fbig">${SCFLOW.map((f, j) => `<div class="${j <= SCFLOW.indexOf(o.status) ? 'on' : ''}"><i></i><small>${esc(SCS[f][0])}</small></div>`).join('')}</div>` : ''}
+    ${o.note ? `<p class="sc-note">📝 ${esc(o.note)}</p>` : ''}
+    ${scBtns(o)}
+    <div class="sc-thr" id="scThr">${items.map(x => x.h).join('') || '<p class="note">Abhi koi baat nahi hui</p>'}</div>
+    <form class="sc-cmp" id="scCmp"><input id="scTxt" maxlength="1000" placeholder="Is order par baat karein…" autocomplete="off" value="${esc(draft)}"><button class="btn" type="submit" aria-label="Bhejo">${ic('send', 18)}</button></form>
+    <div class="sc-quick">${['Kab tak milega?', 'Kal tak ho jayega', 'Gaari nikal gayi', 'Stock nahi hai', 'Theek hai 👍'].map(q => `<button type="button">${esc(q)}</button>`).join('')}</div>`;
+  ov.classList.add('on'); document.body.classList.add('lock');
+  $('#scDX').onclick = scDClose;
+  const thr = $('#scThr'); thr.scrollTop = thr.scrollHeight;
+  const send = async txt => {
+    txt = (txt || '').trim(); if (!txt) return; const r = await sb.from('sc_msgs').insert({order_id:id, from_loc:scLoc || null, body:txt.slice(0, 1000), by_user:me.id}).select('*').single();
+    if (r.error){toast(r.error.message); return} if (!SCM.some(m => m.id === r.data.id)) SCM.unshift(r.data); $('#scTxt').value = ''; scVib(8); scPush('msg', r.data.id); scDetail(id, true); scRedraw();
+  };
+  $('#scCmp').onsubmit = e => {e.preventDefault(); send($('#scTxt').value)};
+  sh.querySelectorAll('.sc-quick button').forEach(b => b.onclick = () => send(b.textContent));
+  scBind(sh);
+}
+function scDClose(){const ov = $('#scSheet'); if (ov){ov.classList.remove('on'); ov.dataset.o = ''} document.body.classList.remove('lock')}
+function scThreadRefresh(oid){if (oid && $('#scSheet') && $('#scSheet').classList.contains('on') && $('#scSheet').dataset.o === oid) scDetail(oid, true)}
 
-/* one-page supply chain */
+/* ---------- one-page supply chain ---------- */
 async function scOpen(){
   const el = $('#v-sc'); if (!el) return;
-  if (!el.dataset.sc) el.innerHTML = '<div class="sc-load note">Load ho raha hai…</div>';
-  try {await scLoad()} catch (e){el.innerHTML = `<div class="card"><p class="bad">${esc(e.message)}</p></div>`; return}
+  if (!el.dataset.sc) el.innerHTML = '<div class="sc-load"><div class="sc-spin"></div>Chain jod raha hoon…</div>';
+  try {await scLoad(true)} catch (e){scErr(el, e); return}
   el.dataset.sc = 1; scDraw();
-  clearInterval(scT); scT = setInterval(() => {if ($('#v-sc').classList.contains('on') && !document.hidden && !el.querySelector('input:focus,textarea:focus')) scLoad().then(scDraw).catch(() => {}); else if (!$('#v-sc').classList.contains('on')) clearInterval(scT)}, 30000);
+}
+function scChain(){
+  const fac = SCL.find(l => l.kind === 'factory') || SCL[0]; if (!fac) return '';
+  const shops = SCL.filter(l => l.id !== fac.id);
+  const node = l => {const rows = SCST.filter(r => r.loc === l.id), q = rows.reduce((s, r) => s + r.qty, 0); const v = Object.keys(SCV).find(k => SCV[k] === l.id); return `<button class="sc-node${l.id === scLoc ? ' me' : ''}" data-go="${v || ''}">${scIco(l.id)}<b>${esc(l.name)}</b><small>${fmt(q, 0)} pcs</small>${l.id === scLoc ? '<em>Aap</em>' : ''}</button>`};
+  const link = s => {const go = SCO.filter(o => scOpenO(o) && ((o.to_loc === fac.id && o.from_loc === s.id) || (o.to_loc === s.id && o.from_loc === fac.id))), road = go.filter(o => o.status === 'dispatched').length, wait = go.length - road;
+    return `<div class="sc-link${road ? ' moving' : ''}"><span class="sc-wire"><i></i></span><small>${road ? `🚚 ${road} raaste mein` : ''}${road && wait ? ' · ' : ''}${wait ? `⏳ ${wait} pending` : ''}${!go.length ? 'sab theek' : ''}</small></div>`};
+  return `<div class="sc-chain">${node(fac)}<div class="sc-branches">${shops.map(s => `<div class="sc-br">${link(s)}${node(s)}</div>`).join('')}</div></div>`;
+}
+function scFeed(){
+  const it = [
+    ...SCEV.slice(0, 80).map(e => {const o = SCO.find(x => x.id === e.order_id); return o ? {t:e.at, o:o.id, ic:'🔄', c:(SCS[e.status] || [0, '#999'])[1], h:`<b>${esc((SCS[e.status] || [e.status])[0])}</b> · ${esc(o.product_name)} <span>${fmt(o.qty, 0)} pcs</span>`, w:e.by_user} : null}),
+    ...SCLOG.slice(0, 80).map(h => ({t:h.at, ic:'📦', c:'#0f766e', h:`<b>${esc(scName(h.loc))}</b> stock · ${esc(h.product_name)} <span>${h.old_qty == null ? '' : fmt(h.old_qty, 0) + ' → '}${fmt(h.new_qty, 0)}</span>`, w:h.by_user})),
+    ...SCM.slice(0, 80).map(m => ({t:m.at, o:m.order_id, ic:'💬', c:'#2563eb', h:`${m.order_id ? '' : `<b>${m.to_loc ? esc(scName(m.from_loc) || 'Staff') + ' → ' + esc(scName(m.to_loc)) : 'Sab ko'}</b>: `}${esc(m.body.slice(0, 120))}`, w:m.by_user}))
+  ].filter(Boolean).sort((a, b) => new Date(b.t) - new Date(a.t)).slice(0, 60);
+  return it.length ? it.map(x => `<div class="sc-fd"${x.o ? ` data-fo="${x.o}"` : ''}><span class="sc-fi" style="--c:${x.c}">${x.ic}</span><div><p>${x.h}</p><small>${esc(scWho(x.w))} · ${esc(scAgo(x.t))}</small></div></div>`).join('') : '<p class="note" style="text-align:center;padding:22px 0">Abhi koi halchal nahi</p>';
+}
+function scBoard(){
+  const ms = SCM.filter(m => !m.order_id).slice(0, 80).reverse();
+  return `<div class="sc-thr sc-board" id="scBoard">${ms.map(m => `<div class="sc-msg${m.by_user === (me && me.id) ? ' me' : ''}"><small>${esc(scWho(m.by_user))}${m.from_loc ? ' · ' + esc(scName(m.from_loc)) : ''} → ${m.to_loc ? esc(scName(m.to_loc)) : 'Sab'}</small><p>${esc(m.body)}</p><time>${esc(scAgo(m.at))}</time></div>`).join('') || '<p class="note" style="text-align:center;padding:18px 0">Factory aur shops yahan aapas mein baat karein — sab ko ek saath pata chalta hai.</p>'}</div>
+  <div class="sc-tochips"><small>Kis ko:</small>${[['all', 'Sab'], ...SCL.filter(l => l.id !== scLoc).map(l => [l.id, l.name])].map(([v, n]) => `<button data-to="${v}" class="${scTo === v ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>
+  <form class="sc-cmp" id="scBCmp"><input id="scBTxt" maxlength="1000" placeholder="Message likhein…" autocomplete="off"><button class="btn" type="submit" aria-label="Bhejo">${ic('send', 18)}</button></form>`;
 }
 function scDraw(){
-  const el = $('#v-sc'), fac = SCL.find(l => l.kind === 'factory') || SCL[0] || {id:'factory'};
+  const el = $('#v-sc'); if (!el) return;
+  const fac = SCL.find(l => l.kind === 'factory') || SCL[0] || {id:'factory'};
   const mine = scLoc || '', from = mine && mine !== fac.id ? mine : (SCL.find(l => l.id !== fac.id) || {}).id || '';
-  const list = SCO.filter(o => scTab === 'active' ? !['received', 'cancelled'].includes(o.status) : ['received', 'cancelled'].includes(o.status));
-  const cnt = s => SCO.filter(o => o.status === s).length;
-  el.innerHTML = `<header class="pg-h"><button class="pg-b" type="button" aria-label="Home">${ic('arrowLeft', 18)}</button><div><h1>Supply Chain</h1><p>Factory aur shops ke orders</p></div></header>
-  <div class="sc-me card"><label>Meri jagah</label><div class="seg sc-loc">${SCL.map(l => `<button data-l="${l.id}" class="${mine === l.id ? 'on' : ''}">${esc(l.name)}</button>`).join('')}</div><small class="note">Isi hisaab se aap ko sahi buttons milte hain.</small></div>
-  <div class="sc-kpi">${['requested', 'accepted', 'production', 'dispatched'].map(s => `<div style="--c:${SCS[s][1]}"><b>${cnt(s)}</b><small>${esc(SCS[s][0])}</small></div>`).join('')}</div>
-  <details class="card sc-new"${SCO.length ? '' : ' open'}><summary><b>+ Naya order / maal mangwao</b></summary>
-    <div class="f" style="margin-top:10px"><div><label>Kahan se (supply)</label><select id="scTo">${SCL.map(l => `<option value="${l.id}"${l.id === fac.id ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select></div><div><label>Kahan chahiye</label><select id="scFrom">${SCL.map(l => `<option value="${l.id}"${l.id === from ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select></div></div>
-    <div class="f" style="margin-top:10px"><div><label>Product</label><input id="scPn" list="scProds" placeholder="Search: hino 90x14 18L…"></div><div><label>Kitni kamani</label><input id="scQ" type="number" inputmode="numeric" min="1" value="10"></div></div>
-    <label style="margin-top:10px">Note (optional)</label><input id="scN" maxlength="400" placeholder="Rang, stencil, kab tak chahiye…">
-    <label class="sc-chk"><input type="checkbox" id="scU"> ⚡ Urgent hai</label>
-    <button class="btn full" id="scAdd" style="margin-top:10px">Order bhejo</button><div class="note" id="scMsg"></div>${scProdList()}
-  </details>
-  <div class="seg sc-tab"><button data-t="active" class="${scTab === 'active' ? 'on' : ''}">Chalte orders (${SCO.filter(o => !['received', 'cancelled'].includes(o.status)).length})</button><button data-t="done" class="${scTab === 'done' ? 'on' : ''}">Mukammal</button></div>
-  <div class="sc-ords">${list.length ? list.map(scCard).join('') : `<p class="note" style="text-align:center;padding:22px 0">${scTab === 'active' ? 'Koi chalta order nahi. Upar se naya order bhejein.' : 'Abhi koi mukammal order nahi.'}</p>`}</div>
-  <div class="sc-stk">${SCL.map(l => {const v = Object.keys(SCV).find(k => SCV[k] === l.id); const rows = SCST.filter(r => r.loc === l.id); return `<button class="sc-sl" data-go="${v || ''}"><span>${ic(l.kind === 'factory' ? 'factory' : 'store', 18)}</span><b>${esc(l.name)}</b><small>${fmt(rows.reduce((s, r) => s + r.qty, 0), 0)} pcs stock</small></button>`}).join('')}</div>
-  <button class="mini sc-ref" style="color:var(--ink);margin-top:10px">↻ Refresh</button>`;
+  const open = SCO.filter(scOpenO), list = scOTab === 'mine' ? scMine() : SCO.filter(o => scOTab === 'active' ? scOpenO(o) : !scOpenO(o));
+  const draftB = $('#scBTxt') ? $('#scBTxt').value : '', focusB = document.activeElement && document.activeElement.id === 'scBTxt';
+  const newOpen = $('#scNew') ? $('#scNew').open : !SCO.length, nf = $('#scNew') ? {pn:$('#scPn').value, q:$('#scQ').value, n:$('#scNn').value, u:$('#scU').checked, to:$('#scTo').value, fr:$('#scFrom').value} : null;
+  const unreadB = SCM.filter(m => !m.order_id && new Date(m.at).getTime() > scSeen && m.by_user !== (me && me.id)).length;
+  el.innerHTML = `<header class="pg-h"><button class="pg-b" type="button" aria-label="Home">${ic('arrowLeft', 18)}</button><div><h1>Supply Chain</h1><p><span class="sc-dotlive${scRT ? ' on' : ''}" id="scLive"></span> Factory ↔ shops · live sync</p></div></header>
+  ${!mine ? `<div class="sc-warn">👋 Pehle batayein aap kahan kaam karte hain — phir aap ko sirf apne kaam ke buttons aur alerts milenge</div>` : ''}
+  <div class="sc-me"><small>Meri jagah</small><div class="sc-locs">${SCL.map(l => `<button data-l="${l.id}" class="${mine === l.id ? 'on' : ''}">${scIco(l.id)}<span>${esc(l.name)}</span></button>`).join('')}</div></div>
+  ${scChain()}
+  <div class="sc-kpi">${[['requested', open.filter(o => o.status === 'requested').length], ['production', open.filter(o => ['accepted', 'production'].includes(o.status)).length], ['dispatched', open.filter(o => o.status === 'dispatched').length], ['received', SCO.filter(o => o.status === 'received' && Date.now() - new Date(o.updated_at) < 7 * 864e5).length]].map(([s, n]) => `<div style="--c:${SCS[s][1]}"><b>${n}</b><small>${s === 'received' ? 'Mile (7 din)' : s === 'production' ? 'Ban raha' : esc(SCS[s][0])}</small></div>`).join('')}</div>
+  <div class="sc-tabs">${[['orders', 'Orders', open.length], ['talk', 'Baat-cheet', unreadB], ['feed', 'Halchal', 0]].map(([t2, l, n]) => `<button data-t="${t2}" class="${scTab === t2 ? 'on' : ''}">${esc(l)}${n ? `<b>${n}</b>` : ''}</button>`).join('')}</div>
+  <div class="sc-pane">${scTab === 'orders' ? `
+    <details class="card sc-new" id="scNew"${newOpen ? ' open' : ''}><summary><span>${ic('box', 18)}</span><b>Naya order — maal mangwao</b><i>＋</i></summary>
+      <div class="f" style="margin-top:12px"><div><label>Kahan se (supply)</label><select id="scTo">${SCL.map(l => `<option value="${l.id}"${l.id === fac.id ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select></div><div><label>Kahan chahiye</label><select id="scFrom">${SCL.map(l => `<option value="${l.id}"${l.id === from ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select></div></div>
+      <label style="margin-top:10px">Product</label><div class="sc-acw"><input id="scPn" autocomplete="off" placeholder="Search: hino 90x14 18…"><div class="sc-ac" id="scAc"></div></div>
+      <div class="f" style="margin-top:10px"><div><label>Kitni kamani</label><div class="sc-num sm"><button type="button" class="sc-pm" data-d="-1">−</button><input id="scQ" type="number" inputmode="numeric" min="1" value="10"><button type="button" class="sc-pm" data-d="1">+</button></div></div><div><label>&nbsp;</label><label class="sc-chk"><input type="checkbox" id="scU"> ⚡ Urgent</label></div></div>
+      <label style="margin-top:10px">Note (optional)</label><input id="scNn" maxlength="400" placeholder="Rang, stencil, kab tak chahiye…">
+      <button class="btn full" id="scAdd" style="margin-top:12px">Order bhejo ➜</button><div class="note" id="scMsg"></div>
+    </details>
+    <div class="seg sc-otab">${[['mine', 'Meri baari', scMine().length], ['active', 'Chalte', open.length], ['done', 'Mukammal', 0]].map(([t2, l, n]) => `<button data-ot="${t2}" class="${scOTab === t2 ? 'on' : ''}">${esc(l)}${n ? ` (${n})` : ''}</button>`).join('')}</div>
+    <div class="sc-ords">${list.length ? list.map(scCard).join('') : `<div class="sc-empty">${ic('ok', 34)}<p>${scOTab === 'mine' ? 'Aap ke liye abhi koi kaam nahi 👍' : scOTab === 'active' ? 'Koi chalta order nahi. Upar se naya order bhejein.' : 'Abhi koi mukammal order nahi.'}</p></div>`}</div>`
+  : scTab === 'talk' ? scBoard() : `<div class="sc-feed">${scFeed()}</div>`}</div>
+  <button class="mini sc-ref" style="color:var(--ink);margin-top:12px">↻ Refresh</button>`;
   el.querySelector('.pg-b').onclick = () => view('h');
-  el.querySelectorAll('.sc-loc button').forEach(b => b.onclick = async () => {scLoc = b.dataset.l; st.set('scloc', scLoc); try {await sb.rpc('sc_set_my_loc', {l:scLoc}); me.sc_loc = scLoc} catch (e){} scDraw()});
-  el.querySelectorAll('.sc-tab button').forEach(b => b.onclick = () => {scTab = b.dataset.t; scDraw()});
-  el.querySelectorAll('.sc-sl').forEach(b => b.onclick = () => {if (b.dataset.go) view(b.dataset.go)});
+  el.querySelectorAll('.sc-me .sc-locs button').forEach(b => b.onclick = async () => {scLoc = b.dataset.l; st.set('scloc', scLoc); scVib(8); try {await sb.rpc('sc_set_my_loc', {l:scLoc}); me.sc_loc = scLoc} catch (e){} if (scOTab === 'active' && scMine().length) scOTab = 'mine'; scBadge(); scDraw(); toast('Aap ki jagah: ' + scName(scLoc))});
+  el.querySelectorAll('.sc-node').forEach(b => b.onclick = () => {if (b.dataset.go) view(b.dataset.go)});
+  el.querySelectorAll('.sc-tabs button').forEach(b => b.onclick = () => {scTab = b.dataset.t; st.set('sctab', scTab); if (scTab === 'talk'){scSeen = Date.now(); st.set('scseen', scSeen); scBadge()} scDraw()});
   el.querySelector('.sc-ref').onclick = () => scOpen();
-  $('#scAdd').onclick = async () => {
-    const m = $('#scMsg'), p = scFind($('#scPn').value), q = Math.round(+$('#scQ').value), to = $('#scTo').value, fr = $('#scFrom').value;
-    if (to === fr){m.innerHTML = '<span class="bad">Dono jagah alag honi chahiye</span>'; return}
-    const name = p ? p.name : $('#scPn').value.trim();
-    if (!name){m.innerHTML = '<span class="bad">Product likhein ya list se chunein</span>'; return}
-    if (!(q > 0)){m.innerHTML = '<span class="bad">Ginti likhein</span>'; return}
-    $('#scAdd').disabled = true;
-    const r = await sb.from('sc_orders').insert({from_loc:fr, to_loc:to, product_key:p ? p.key : null, product_name:name.slice(0, 160), qty:q, urgent:$('#scU').checked, note:$('#scN').value.trim() || null, created_by:me.id, status:'requested'});
-    $('#scAdd').disabled = false;
-    if (r.error){m.innerHTML = `<span class="bad">${esc(r.error.message)}</span>`; return}
-    toast('Order chala gaya ✓'); if (navigator.vibrate) navigator.vibrate(15); scTab = 'active'; await scLoad(); scDraw();
-  };
-  scBind(el, () => scOpen());
+  if (scTab === 'orders'){
+    if (nf){$('#scPn').value = nf.pn; $('#scQ').value = nf.q; $('#scNn').value = nf.n; $('#scU').checked = nf.u; $('#scTo').value = nf.to; $('#scFrom').value = nf.fr}
+    el.querySelectorAll('.sc-otab button').forEach(b => b.onclick = () => {scOTab = b.dataset.ot; scDraw()});
+    el.querySelectorAll('#scNew .sc-pm').forEach(b => b.onclick = () => {const q = $('#scQ'); q.value = Math.max(1, (+q.value || 0) + +b.dataset.d); scVib(5)});
+    let picked = null; const pn = $('#scPn'), ac = $('#scAc');
+    pn.oninput = () => {picked = null; const r = scSearch(pn.value, 6); ac.innerHTML = pn.value.trim() ? r.map(p => `<button type="button" data-k="${esc(p.key)}"><b>${esc(p.name)}</b><small>${esc(p.grp || '')}${scW(p.key) ? ' · ' + fmt(scW(p.key), 1) + ' kg' : ''}</small></button>`).join('') : ''; ac.classList.toggle('on', !!r.length && !!pn.value.trim()); ac.querySelectorAll('button').forEach(b => b.onclick = () => {picked = P.find(p => p.key === b.dataset.k); pn.value = picked.name; ac.classList.remove('on')})};
+    pn.onblur = () => setTimeout(() => ac.classList.remove('on'), 200);
+    $('#scAdd').onclick = async () => {
+      const m = $('#scMsg'), q = Math.round(+$('#scQ').value), to = $('#scTo').value, fr = $('#scFrom').value;
+      const p = picked || P.find(x => String(x.name).toUpperCase() === pn.value.trim().toUpperCase()) || null;
+      if (to === fr){m.innerHTML = '<span class="bad">Dono jagah alag honi chahiye</span>'; return}
+      const name = p ? p.name : pn.value.trim();
+      if (!name){m.innerHTML = '<span class="bad">Product likhein ya list se chunein</span>'; pn.focus(); return}
+      if (!(q > 0)){m.innerHTML = '<span class="bad">Ginti likhein</span>'; return}
+      $('#scAdd').disabled = true; m.textContent = 'Bhej raha hoon…';
+      const r = await sb.from('sc_orders').insert({from_loc:fr, to_loc:to, product_key:p ? p.key : null, product_name:name.slice(0, 160), qty:q, urgent:$('#scU').checked, note:$('#scNn').value.trim() || null, created_by:me.id, status:'requested'}).select('*').single();
+      $('#scAdd').disabled = false;
+      if (r.error){m.innerHTML = `<span class="bad">${esc(r.error.message)}</span>`; return}
+      if (!SCO.some(o => o.id === r.data.id)) SCO.unshift(r.data);
+      toast('✓ Order chala gaya — ' + scName(to) + ' ko alert gaya'); scVib([10, 30, 10]); scPush('order', r.data.id); scOTab = 'active';
+      $('#scPn').value = ''; $('#scNn').value = ''; $('#scU').checked = false; $('#scNew').open = false; scDraw();
+    };
+    scBind(el);
+  } else if (scTab === 'talk'){
+    const bd = $('#scBoard'); bd.scrollTop = bd.scrollHeight; if (draftB) $('#scBTxt').value = draftB; if (focusB) $('#scBTxt').focus();
+    el.querySelectorAll('.sc-tochips button').forEach(b => b.onclick = () => {scTo = b.dataset.to; scDraw()});
+    $('#scBCmp').onsubmit = async e => {e.preventDefault(); const txt = $('#scBTxt').value.trim(); if (!txt) return;
+      const r = await sb.from('sc_msgs').insert({order_id:null, from_loc:scLoc || null, to_loc:scTo === 'all' ? null : scTo, body:txt.slice(0, 1000), by_user:me.id}).select('*').single();
+      if (r.error){toast(r.error.message); return} if (!SCM.some(m => m.id === r.data.id)) SCM.unshift(r.data); $('#scBTxt').value = ''; scVib(8); scPush('msg', r.data.id); scDraw(); $('#scBTxt').focus()};
+    scSeen = Date.now(); st.set('scseen', scSeen); scBadge();
+  } else el.querySelectorAll('.sc-fd[data-fo]').forEach(d => d.onclick = () => scDetail(d.dataset.fo));
 }
+addEventListener('keydown', e => {if (e.key === 'Escape'){if ($('#scStk') && $('#scStk').classList.contains('on')) scStkClose(); else if ($('#scSheet') && $('#scSheet').classList.contains('on')) scDClose()}});
 
 /* ---------- boot ---------- */
 lang();
