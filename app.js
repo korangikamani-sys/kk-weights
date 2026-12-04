@@ -579,10 +579,12 @@ async function kSpeak(txt){
 }
 function kSpeakPhone(clean){
   kState(''); if (!window.speechSynthesis) return; speechSynthesis.cancel();
-  const vs = kVoices.length ? kVoices : speechSynthesis.getVoices(), urdu = /[؀-ۿ]/.test(clean);
-  const v = urdu ? (vs.find(x => /^ur/i.test(x.lang)) || vs.find(x => /^hi/i.test(x.lang))) : (L === 'en' ? (vs.find(x => /en-(IN|PK)/i.test(x.lang)) || vs.find(x => /^en/i.test(x.lang))) : (vs.find(x => /^hi-IN/i.test(x.lang)) || vs.find(x => /^ur/i.test(x.lang)) || vs.find(x => /^en/i.test(x.lang))));
+  const vs = kVoices.length ? kVoices : speechSynthesis.getVoices(), urdu = /[\u0600-\u06FF]/.test(clean);
+  const MALE = /male|rishi|aaron|daniel|arthur|fred|gordon|ravi|hemant|madhur|salman|asad|uzair|google.*(हिन्दी|hindi)/i, FEM = /female|samantha|veena|lekha|kanya|karen|moira|tessa|zira|heera|neerja|swara|uzma|gul/i;
+  const pick = re => {const c = vs.filter(x => re.test(x.lang)); return c.find(x => MALE.test(x.name) && !FEM.test(x.name)) || c.find(x => !FEM.test(x.name)) || c[0]};
+  const v = urdu ? (pick(/^ur/i) || pick(/^hi/i)) : (L === 'en' ? (pick(/en-(IN|PK)/i) || pick(/^en/i)) : (pick(/^hi-IN/i) || pick(/^ur/i) || pick(/^en/i)));
   const parts = (clean.replace(/\bkg\b/gi, 'kilo').match(/[^.!?۔\n]+[.!?۔]*/g) || [clean]).reduce((a, s) => {s = s.trim(); if (!s) return a; if (a.length && (a[a.length - 1] + ' ' + s).length < 160) a[a.length - 1] += ' ' + s; else a.push(s); return a}, []);
-  parts.forEach((s, i) => {const u = new SpeechSynthesisUtterance(s); if (v){u.voice = v; u.lang = v.lang} else u.lang = urdu ? 'ur-PK' : (L === 'en' ? 'en-US' : 'hi-IN'); u.rate = .98; if (i === 0) u.onstart = () => kState('talk'); if (i === parts.length - 1) u.onend = () => kState(''); u.onerror = () => kState(''); speechSynthesis.speak(u)});
+  parts.forEach((s, i) => {const u = new SpeechSynthesisUtterance(s); if (v){u.voice = v; u.lang = v.lang} else u.lang = urdu ? 'ur-PK' : (L === 'en' ? 'en-US' : 'hi-IN'); u.rate = .98; u.pitch = .85; if (i === 0) u.onstart = () => kState('talk'); if (i === parts.length - 1) u.onend = () => kState(''); u.onerror = () => kState(''); speechSynthesis.speak(u)});
   clearInterval(kSpeakPhone.t); kSpeakPhone.t = setInterval(() => {if (!speechSynthesis.speaking){clearInterval(kSpeakPhone.t); return} if (speechSynthesis.paused) speechSynthesis.resume()}, 4000);
 }
 // recorder with auto-stop on silence -> 16 kHz WAV -> Gemini (understands Urdu/Roman/English mix)
