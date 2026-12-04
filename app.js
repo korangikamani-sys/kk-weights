@@ -1029,7 +1029,7 @@ const ICON = {
   website:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'};
 function linkFor(k, v){v = String(v || '').trim(); if (!v) return ''; if (k === 'whatsapp' && !/^https?:/.test(v)) {let n = v.replace(/\D/g, ''); if (n.startsWith('0')) n = '92' + n.slice(1); return 'https://wa.me/' + n} return /^https?:\/\//.test(v) ? v : 'https://' + v}
 function social(){
-  const s = settings.social || {};
+  const s = SOC();
   $('#soc').innerHTML = Object.keys(ICON).filter(k => s[k]).map(k => `<a href="${esc(linkFor(k, s[k]))}" target="_blank" rel="noopener" aria-label="${k}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg></a>`).join('');
 }
 
@@ -1151,8 +1151,10 @@ $('#fx').onchange = async e => {const k = e.target.dataset.k; if (!k) return; co
 $('#fx').onclick = async e => {const h = e.target.dataset.h, r = e.target.dataset.r; if (h){await sb.from('overrides').upsert({key:h, hidden:true}); toast('Hidden')} if (r){await sb.from('overrides').delete().eq('key', r); toast('Reset')} if (h || r){await load(); fix()}};
 
 /* 5. social */
-function socForm(){const s = settings.social || {}; $('#socF').innerHTML = Object.keys(ICON).map(k => `<div style="margin-top:10px"><label>${k[0].toUpperCase() + k.slice(1)}</label><input data-s="${k}" value="${esc(s[k] || '')}" placeholder="${k === 'whatsapp' ? '0300-1234567' : 'https://…'}"></div>`).join('')}
-$('#socSave').onclick = async () => {const v = {}; $$('#socF input').forEach(i => v[i.dataset.s] = i.value.trim()); try {await saveSetting('social', v); social(); $('#socMsg').innerHTML = '<span class="ok">Saved</span>'} catch (e){$('#socMsg').innerHTML = `<span class="bad">${esc(e.message)}</span>`}};
+/* purani app ke icons nayi app kholte hain; nayi app asli links 'social_new' se padhti hai */
+const SOC = () => settings.social_new || settings.social || {};
+function socForm(){const s = SOC(); $('#socF').innerHTML = Object.keys(ICON).map(k => `<div style="margin-top:10px"><label>${k[0].toUpperCase() + k.slice(1)}</label><input data-s="${k}" value="${esc(s[k] || '')}" placeholder="${k === 'whatsapp' ? '0300-1234567' : 'https://…'}"></div>`).join('')}
+$('#socSave').onclick = async () => {const v = {}; $$('#socF input').forEach(i => v[i.dataset.s] = i.value.trim()); try {await saveSetting(settings.social_new ? 'social_new' : 'social', v); social(); $('#socMsg').innerHTML = '<span class="ok">Saved</span>'} catch (e){$('#socMsg').innerHTML = `<span class="bad">${esc(e.message)}</span>`}};
 
 
 /* ---------- KK TV: Facebook videos ---------- */
@@ -1165,7 +1167,7 @@ const tvList = () => ((settings.fbvideos || {}).list || []);
 function tv(){
   const L = tvList();
   $('#tvList').innerHTML = L.map((v, i) => `<button class="tv-it${i === tvI ? ' on' : ''}" data-i="${i}"><span class="n">${i + 1}</span><span>${esc(v.title || 'Video ' + (i + 1))}</span></button>`).join('');
-  const fb = (settings.social || {}).facebook;
+  const fb = SOC().facebook;
   $('#fbPage').innerHTML = fb ? `<h3 class="tx">${esc(t('fbp'))}</h3><iframe title="Facebook page" height="560" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; web-share" src="https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(linkFor('facebook', fb))}&tabs=timeline&width=500&height=560&small_header=true&adapt_container_width=true&hide_cover=false"></iframe>` : '';
   $('#fbPage').style.display = fb ? '' : 'none';
   if (!L.length){$('#tvFrame').innerHTML = `<div class="tv-empty tx">${esc(t('tvnone'))}</div>`; $('#tvTitle').textContent = 'KK TV'; tvStop(); return}
