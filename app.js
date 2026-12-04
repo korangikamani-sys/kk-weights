@@ -532,7 +532,19 @@ function kUnlock(){try {if (!window.speechSynthesis || kUnlock.done) return; con
 ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, kUnlock, {once:true, capture:true}));
 /* Asli insaan jaisi awaaz (Gemini TTS) — STREAM: pehla tukda aate hi bolna shuru (Web Audio, tap se unlock) */
 let kAC = null, kSrcs = [], kPlayId = 0, kTTSoff = 0; const kTTSc = new Map();
-try {if (navigator.audioSession) navigator.audioSession.type = 'playback'} catch (e){}
+const kSess = t => {try {if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t} catch (e){}};
+/* mic stream ek dafa lo, baar baar nahi (iPhone har getUserMedia par dobara poochta hai) */
+let kMic = null, kMicT = null;
+async function getMic(){
+  clearTimeout(kMicT);
+  if (kMic && kMic.getAudioTracks().some(t => t.readyState === 'live' && t.enabled)) return kMic;
+  kSess('play-and-record');
+  kMic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true, channelCount:1}});
+  try {st.set('micok', Date.now())} catch (e){}
+  return kMic;
+}
+function relMic(ms){clearTimeout(kMicT); kMicT = setTimeout(() => {if (kR) return; try {kMic && kMic.getTracks().forEach(t => t.stop())} catch (e){} kMic = null; kSess('auto')}, ms == null ? 120000 : ms)}
+document.addEventListener('visibilitychange', () => {if (document.hidden) relMic(0)});
 function kACtx(){try {if (!kAC){const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; kAC = new C()} if (kAC.state !== 'running') kAC.resume().catch(() => {}); return kAC} catch (e){return null}}
 ['pointerdown', 'touchend', 'keydown'].forEach(ev => addEventListener(ev, () => {const c = kACtx(); if (c && !kACtx.unl){try {const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, 22050); s.connect(c.destination); s.start(0); kACtx.unl = true} catch (e){}}}, {capture:true, passive:true}));
 function kStopAll(){kPlayId++; kSrcs.forEach(s => {try {s.onended = null; s.stop()} catch (e){}}); kSrcs = []; if (window.speechSynthesis) speechSynthesis.cancel()}
@@ -560,7 +572,7 @@ async function kSpeak(txt){
         while ((i = buf.indexOf('\n')) >= 0){
           const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue;
           let o; try {o = JSON.parse(line)} catch (e){continue}
-          if (o.pcm){const ab = kPcm(c, o.pcm, o.rate); bufs.push(ab); if (bufs.length === 1){if (c.state !== 'running') await c.resume().catch(() => {}); t = c.currentTime + .06; kState('talk'); if (ks && ks.textContent === WAIT) ks.textContent = ''} t = kSched(c, ab, t)}
+          if (o.pcm){const ab = kPcm(c, o.pcm, o.rate); bufs.push(ab); if (bufs.length === 1){if (!kR) kSess(kMic ? 'play-and-record' : 'playback'); if (c.state !== 'running') await c.resume().catch(() => {}); t = c.currentTime + .06; kState('talk'); if (ks && ks.textContent === WAIT) ks.textContent = ''} t = kSched(c, ab, t)}
           else if (o.error) err = o.error;
         }
       }
@@ -593,7 +605,7 @@ function kStop(cancel){if (!kR) return; kR.cancel = !!cancel; try {kR.rec.state 
 async function kRec(){
   if (kR){kStop(false); return} if (kBusy) return;
   kStopAll();
-  let stream; try {stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true, channelCount:1}})}
+  kSess('play-and-record'); let stream; try {stream = await getMic()}
   catch (e){$('#kst').textContent = 'Mic ki ijazat chahiye — ya likh kar poochein.'; micPrompt(true); return}
   const ac = new (window.AudioContext || window.webkitAudioContext)(), an = ac.createAnalyser(); an.fftSize = 1024; ac.createMediaStreamSource(stream).connect(an);
   const buf = new Float32Array(an.fftSize), bars = $$('#kwave i'), chunks = [];
@@ -613,7 +625,7 @@ async function kRec(){
     raf = requestAnimationFrame(tick);
   };
   rec.onstop = async () => {
-    cancelAnimationFrame(raf); stream.getTracks().forEach(x => x.stop()); const cancel = kR && kR.cancel; kR = null;
+    cancelAnimationFrame(raf); relMic(); const cancel = kR && kR.cancel; kR = null;
     kp.classList.remove('rec'); $('#kmic').classList.remove('on'); kState(''); $('#kst').textContent = '';
     try {await ac.close()} catch (e){}
     if (cancel || !chunks.length){if (!spoke) $('#kst').textContent = 'Kuch sunai nahi diya — mic dabakar dobara bolein.'; return}
@@ -741,12 +753,12 @@ $('#v-w').insertAdjacentHTML('beforebegin', `<section class="view hm" id="v-h">
 const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 async function micState(){try {const p = await navigator.permissions.query({name:'microphone'}); return p.state} catch (e){return 'unknown'}}
 async function micAsk(silent){
-  try {const s = await navigator.mediaDevices.getUserMedia({audio:true}); s.getTracks().forEach(t => t.stop()); st.set('micok', Date.now()); if (!silent) toast('🎙️ Mic on ho gaya ✓'); return true}
+  try {await getMic(); relMic(); st.set('micok', Date.now()); if (!silent) toast('🎙️ Mic on ho gaya ✓'); return true}
   catch (e){if (!silent) toast('Mic ki ijazat nahi mili — neeche tareeqa dekhein'); return false}
 }
 async function micPrompt(force){
   if (!me || !navigator.mediaDevices) return;
-  const stt = await micState(); if (stt === 'granted' && !force) return;
+  const stt = await micState(); if ((stt === 'granted' || st.get('micok', 0)) && !force) return;
   if (!force && (!isIOS || st.get('micask', 0) > Date.now() - 3 * 864e5)) return;
   st.set('micask', Date.now());
   let ov = $('#micOv'); if (!ov){document.body.insertAdjacentHTML('beforeend', '<div class="sc-ov" id="micOv"><div class="sc-sh"></div></div>'); ov = $('#micOv'); ov.onclick = e => {if (e.target === ov) ov.classList.remove('on')}}
