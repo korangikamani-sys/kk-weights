@@ -555,14 +555,15 @@ async function kSpeak(txt){
   kState(''); if (!txt || kMute) return; if (!kSpeak.retry) kStopAll(); const id = ++kPlayId;
   const clean = txt.replace(/<[^>]+>/g, ' ').replace(/[✦•*#_`>]/g, '').replace(/\(([0-9]+)\s*[xX×]\s*([0-9]+)\)/g, '$1 by $2').replace(/([0-9]+)\s*[xX×]\s*([0-9]+)/g, '$1 by $2').replace(/\s+/g, ' ').trim().slice(0, 420);
   const c = kACtx(), ks = $('#kst'), WAIT = 'Awaaz aa rahi hai…';
-  if (c && Date.now() > kTTSoff && !window.KK_MOCK_NOAUDIO){
+  const co = Date.now() <= kTTSoff;
+  if (c && !window.KK_MOCK_NOAUDIO){
     try {
       const hit = kTTSc.get(clean);
       if (hit){let t = c.currentTime + .05; kState('talk'); hit.forEach(b => t = kSched(c, b, t)); kEnd(id); return}
-      kState('think'); if (ks && !ks.textContent) ks.textContent = WAIT;
+      if (!co){kState('think'); if (ks && !ks.textContent) ks.textContent = WAIT}
       let tok = CFG.SUPABASE_ANON_KEY; try {const g = await sb.auth.getSession(); if (g.data && g.data.session) tok = g.data.session.access_token} catch (e){}
-      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 20000);
-      const r = await fetch(CFG.SUPABASE_URL + '/functions/v1/kk-tts', {method:'POST', headers:{'Content-Type':'application/json', apikey:CFG.SUPABASE_ANON_KEY, Authorization:'Bearer ' + tok}, body:JSON.stringify({text:clean, lang:L, stream:true}), signal:ctl.signal});
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), co ? 4000 : 20000);
+      const r = await fetch(CFG.SUPABASE_URL + '/functions/v1/kk-tts', {method:'POST', headers:{'Content-Type':'application/json', apikey:CFG.SUPABASE_ANON_KEY, Authorization:'Bearer ' + tok}, body:JSON.stringify({text:clean, lang:L, stream:true, cacheOnly:co}), signal:ctl.signal});
       if (!r.ok || !r.body) throw new Error('tts ' + r.status);
       const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', t = 0, bufs = [], err = '';
       for (;;){
@@ -584,7 +585,8 @@ async function kSpeak(txt){
     } catch (e){
       if (ks && ks.textContent === WAIT) ks.textContent = '';
       if (id !== kPlayId) return;
-      if (/quota|exceeded|429|limit/i.test(String(e.message))){kTTSoff = Date.now() + 30 * 60 * 1000}
+      if (co){/* cache me nahi — phone awaaz */}
+      else if (/quota|exceeded|429|limit/i.test(String(e.message))){kTTSoff = Date.now() + 20 * 60 * 1000}
       else if (!kSpeak.retry){kSpeak.retry = 1; setTimeout(() => {kSpeak(txt).finally(() => {kSpeak.retry = 0})}, 400); return}
     }
   }
