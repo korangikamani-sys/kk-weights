@@ -514,10 +514,10 @@ async function kAsk(payload, shown){
     if (error || !data || data.error) throw new Error((data && data.error) || (error && error.message) || 'AI error');
     if (!shown && data.transcript) ph.insertAdjacentHTML('beforebegin', `<div class="kb u">🎙️ ${esc(data.transcript)}</div>`);
     AIH.push({role:'user', text:data.transcript || shown || ''}, {role:'ai', text:data.answer}); AIH = AIH.slice(-6);
-    ph.innerHTML = `<b class="kn">KK ASSISTANT <button type="button" class="ksay" aria-label="Suno">🔊</button></b>${esc(data.answer).replace(/\n/g, '<br>')}`; ph.querySelector('.ksay').onclick = e => {e.stopPropagation(); const m = kMute; kMute = false; kSpeak(data.answer); kMute = m};
+    ph.innerHTML = `<b class="kn">KK ASSISTANT <button type="button" class="ksay" aria-label="Suno">🔊</button></b>${esc(data.answer).replace(/\n/g, '<br>')}`; ph.querySelector('.ksay').onclick = e => {e.stopPropagation(); const m = kMute; kMute = false; kSpeak(data.speak || data.answer); kMute = m};
     (data.items || []).forEach(p => kAdd(`<div class="kcard" data-vk="${esc(p.key)}" data-q="${p.qty || 0}"><div class="kc1"><small>${esc(p.grp || '')}</small><div>${esc(p.name)}</div></div><div class="kc2"><b>${fmt(p.weight, p.kind === 'l' ? 2 : 1)}</b> kg${p.qty ? `<small>${p.qty} × = ${fmt(p.weight * p.qty, 1)} kg</small>` : ''}</div></div>`));
     kpm.scrollTo({top:kpm.scrollHeight, behavior:'smooth'}); $('#kst').textContent = '';
-    kSpeak(data.answer);
+    kSpeak(data.speak || data.answer);
   } catch (e){
     ph.innerHTML = `<b class="kn">KK ASSISTANT</b>Maaf kijiye, abhi jawab nahi aa saka — dobara try karein. <small style="opacity:.6">(${esc(e.message)})</small>`; kState(''); $('#kst').textContent = '';
   }
@@ -530,32 +530,49 @@ const kLoadV = () => new Promise(ok => {if (!window.speechSynthesis) return ok([
 kLoadV();
 function kUnlock(){try {if (!window.speechSynthesis || kUnlock.done) return; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); kUnlock.done = true} catch (e){}}
 ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, kUnlock, {once:true, capture:true}));
-/* Asli insaan jaisi awaaz (Gemini TTS) — na mile to phone ki awaaz */
-const kAud = new Audio(); kAud.preload = 'auto'; let kAudUrl = '', kTTSoff = 0; const kTTSc = new Map();
-const kSilent = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
-function kAudUnlock(){try {if (kAudUnlock.done) return; kAud.src = kSilent; const p = kAud.play(); if (p) p.then(() => {kAud.pause(); kAudUnlock.done = true}).catch(() => {})} catch (e){}}
-['pointerdown', 'touchend', 'keydown'].forEach(ev => addEventListener(ev, kAudUnlock, {capture:true}));
-function kStopAll(){try {kAud.pause()} catch (e){} if (window.speechSynthesis) speechSynthesis.cancel()}
+/* Asli insaan jaisi awaaz (Gemini TTS) — STREAM: pehla tukda aate hi bolna shuru (Web Audio, tap se unlock) */
+let kAC = null, kSrcs = [], kPlayId = 0, kTTSoff = 0; const kTTSc = new Map();
+try {if (navigator.audioSession) navigator.audioSession.type = 'playback'} catch (e){}
+function kACtx(){try {if (!kAC){const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; kAC = new C()} if (kAC.state !== 'running') kAC.resume().catch(() => {}); return kAC} catch (e){return null}}
+['pointerdown', 'touchend', 'keydown'].forEach(ev => addEventListener(ev, () => {const c = kACtx(); if (c && !kACtx.unl){try {const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, 22050); s.connect(c.destination); s.start(0); kACtx.unl = true} catch (e){}}}, {capture:true, passive:true}));
+function kStopAll(){kPlayId++; kSrcs.forEach(s => {try {s.onended = null; s.stop()} catch (e){}}); kSrcs = []; if (window.speechSynthesis) speechSynthesis.cancel()}
+function kPcm(c, b64, rate){const bin = atob(b64), n = bin.length >> 1, ab = c.createBuffer(1, Math.max(1, n), rate || 24000), ch = ab.getChannelData(0); for (let i = 0; i < n; i++){let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; ch[i] = v / 32768} return ab}
+function kSched(c, ab, t){const s = c.createBufferSource(); s.buffer = ab; s.connect(c.destination); const at = Math.max(t, c.currentTime + .03); s.start(at); kSrcs.push(s); return at + ab.duration}
+function kEnd(id){const l = kSrcs[kSrcs.length - 1]; if (l) l.onended = () => {if (id === kPlayId) kState('')}}
 async function kSpeak(txt){
-  kState(''); if (!txt || kMute) return; kStopAll();
-  const clean = txt.replace(/<[^>]+>/g, ' ').replace(/[✦•*#_`>]/g, '').replace(/\(([0-9]+)\s*[xX×]\s*([0-9]+)\)/g, '$1 by $2').replace(/([0-9]+)\s*[xX×]\s*([0-9]+)/g, '$1 by $2').replace(/\s+/g, ' ').trim().slice(0, 650);
-  if (Date.now() > kTTSoff && sb.functions){
+  kState(''); if (!txt || kMute) return; kStopAll(); const id = kPlayId;
+  const clean = txt.replace(/<[^>]+>/g, ' ').replace(/[✦•*#_`>]/g, '').replace(/\(([0-9]+)\s*[xX×]\s*([0-9]+)\)/g, '$1 by $2').replace(/([0-9]+)\s*[xX×]\s*([0-9]+)/g, '$1 by $2').replace(/\s+/g, ' ').trim().slice(0, 420);
+  const c = kACtx(), ks = $('#kst'), WAIT = 'Awaaz aa rahi hai…';
+  if (c && Date.now() > kTTSoff && !window.KK_MOCK_NOAUDIO){
     try {
-      kState('think'); const ks = $('#kst'); if (ks && !ks.textContent) ks.textContent = 'Awaaz tayyar ho rahi hai…';
-      let url = kTTSc.get(clean);
-      if (!url){
-        const r = await Promise.race([sb.functions.invoke('kk-tts', {body:{text:clean, lang:L}}), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 15000))]);
-        if (r.error || !r.data || !r.data.audio) throw new Error((r.data && r.data.error) || (r.error && r.error.message) || 'no audio');
-        const bin = atob(r.data.audio), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-        url = URL.createObjectURL(new Blob([u8], {type:r.data.mime || 'audio/wav'})); kTTSc.set(clean, url); if (kTTSc.size > 20){const [k0, u0] = kTTSc.entries().next().value; URL.revokeObjectURL(u0); kTTSc.delete(k0)}
+      const hit = kTTSc.get(clean);
+      if (hit){let t = c.currentTime + .05; kState('talk'); hit.forEach(b => t = kSched(c, b, t)); kEnd(id); return}
+      kState('think'); if (ks && !ks.textContent) ks.textContent = WAIT;
+      let tok = CFG.SUPABASE_ANON_KEY; try {const g = await sb.auth.getSession(); if (g.data && g.data.session) tok = g.data.session.access_token} catch (e){}
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 20000);
+      const r = await fetch(CFG.SUPABASE_URL + '/functions/v1/kk-tts', {method:'POST', headers:{'Content-Type':'application/json', apikey:CFG.SUPABASE_ANON_KEY, Authorization:'Bearer ' + tok}, body:JSON.stringify({text:clean, lang:L, stream:true}), signal:ctl.signal});
+      if (!r.ok || !r.body) throw new Error('tts ' + r.status);
+      const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', t = 0, bufs = [], err = '';
+      for (;;){
+        const {value, done} = await rd.read(); if (done) break;
+        if (id !== kPlayId){try {ctl.abort()} catch (e){} return}
+        buf += dec.decode(value, {stream:true}); let i;
+        while ((i = buf.indexOf('\n')) >= 0){
+          const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue;
+          let o; try {o = JSON.parse(line)} catch (e){continue}
+          if (o.pcm){const ab = kPcm(c, o.pcm, o.rate); bufs.push(ab); if (bufs.length === 1){if (c.state !== 'running') await c.resume().catch(() => {}); t = c.currentTime + .06; kState('talk'); if (ks && ks.textContent === WAIT) ks.textContent = ''} t = kSched(c, ab, t)}
+          else if (o.error) err = o.error;
+        }
       }
-      if (ks && ks.textContent === 'Awaaz tayyar ho rahi hai…') ks.textContent = '';
-      kAud.src = url; kAud.onplay = () => kState('talk'); kAud.onended = kAud.onpause = () => kState(''); kAud.onerror = () => kState('');
-      await kAud.play(); return;
+      clearTimeout(to);
+      if (!bufs.length) throw new Error(err || 'no audio');
+      kTTSc.set(clean, bufs); if (kTTSc.size > 15) kTTSc.delete(kTTSc.keys().next().value);
+      kEnd(id); if (c.state !== 'running') toast('🔊 dabayein — awaaz sunne ke liye');
+      return;
     } catch (e){
-      const ks = $('#kst'); if (ks && ks.textContent === 'Awaaz tayyar ho rahi hai…') ks.textContent = '';
-      if (/NotAllowed/i.test(e.name || '')){kState(''); toast('🔊 dabayein — awaaz sunne ke liye'); return}
-      if (!/timeout/.test(e.message)) kTTSoff = Date.now() + 5 * 60 * 1000;
+      if (ks && ks.textContent === WAIT) ks.textContent = '';
+      if (id !== kPlayId) return;
+      if (!/abort/i.test(e.name + e.message)) kTTSoff = Date.now() + 2 * 60 * 1000;
     }
   }
   kSpeakPhone(clean);
@@ -864,8 +881,10 @@ window.KK_vnorm = vnorm; window.KK_vfind = t => {const r = vfind(t); return {q:r
 
 /* ---------- notice (admin announcement: ticker / popup) ---------- */
 const nSeen = () => st.get('nseen', {});
+const NK = () => (settings.notice && settings.notice.target === 'old') ? 'notice_new' : 'notice';
+const curN = () => settings[NK()] || {};
 function notice(first){
-  const n = settings.notice || {}, items = (n.items || []).filter(Boolean), bar = $('#ntc');
+  const n = curN(), items = (n.items || []).filter(Boolean), bar = $('#ntc');
   const show = n.on && items.length && me, mode = n.mode || 'ticker', stamp = n.updated || '';
   bar.className = 'ntc tone-' + (n.tone || 'red') + (show && mode !== 'popup' && nSeen().bar !== stamp ? '' : ' hide');
   if (show){
@@ -882,10 +901,10 @@ function notice(first){
   }
 }
 window.KK_notice = () => notice(true);
-$('#ntx').onclick = () => {st.set('nseen', {...nSeen(), bar:(settings.notice || {}).updated || ''}); $('#ntc').classList.add('hide')};
-setInterval(async () => {if (!me) return; const r = await sb.from('settings').select('*').eq('k', 'notice'); const v = r.data && r.data[0] && r.data[0].v; if (v && JSON.stringify(v) !== JSON.stringify(settings.notice)){settings.notice = v; notice(true)}}, 5 * 60 * 1000);
+$('#ntx').onclick = () => {st.set('nseen', {...nSeen(), bar:curN().updated || ''}); $('#ntc').classList.add('hide')};
+setInterval(async () => {if (!me) return; const k = NK(); const r = await sb.from('settings').select('*').eq('k', k); const v = r.data && r.data[0] && r.data[0].v; if (v && JSON.stringify(v) !== JSON.stringify(settings[k])){settings[k] = v; notice(true)}}, 5 * 60 * 1000);
 function nForm(){
-  const n = settings.notice || {}; $('#nTxt').value = (n.items || []).join('\n'); $('#nMode').value = n.mode || 'ticker'; $('#nTone').value = n.tone || 'red';
+  const n = curN(); $('#nTxt').value = (n.items || []).join('\n'); $('#nMode').value = n.mode || 'ticker'; $('#nTone').value = n.tone || 'red';
   $('#nMsg').innerHTML = n.on ? '<span class="ok">Notice abhi chal raha hai</span>' : 'Abhi koi notice nahi chal raha'; nPrev();
 }
 function nPrev(){const items = $('#nTxt').value.split('\n').map(x => x.trim()).filter(Boolean); $('#nPrev').className = 'ntc-prev tone-' + $('#nTone').value; $('#nPrev').innerHTML = items.length ? '📢 ' + items.map(esc).join(' • ') : ''}
@@ -893,9 +912,9 @@ function nPrev(){const items = $('#nTxt').value.split('\n').map(x => x.trim()).f
 $('#nSave').onclick = async () => {
   const items = $('#nTxt').value.split('\n').map(x => x.trim()).filter(Boolean);
   if (!items.length){$('#nMsg').innerHTML = '<span class="bad">Pehle notice likhein</span>'; return}
-  try {await saveSetting('notice', {on:true, items, mode:$('#nMode').value, tone:$('#nTone').value, updated:new Date().toISOString()}); $('#nMsg').innerHTML = '<span class="ok">Notice chal gaya ✓</span>'; notice(false)} catch (e){$('#nMsg').innerHTML = `<span class="bad">${esc(e.message)}</span>`}
+  try {await saveSetting(NK(), {on:true, items, mode:$('#nMode').value, tone:$('#nTone').value, updated:new Date().toISOString()}); $('#nMsg').innerHTML = '<span class="ok">Notice chal gaya ✓</span>'; notice(false)} catch (e){$('#nMsg').innerHTML = `<span class="bad">${esc(e.message)}</span>`}
 };
-$('#nOff').onclick = async () => {try {await saveSetting('notice', {...(settings.notice || {}), on:false, updated:new Date().toISOString()}); $('#nMsg').textContent = 'Notice band ho gaya'; notice(false)} catch (e){$('#nMsg').innerHTML = `<span class="bad">${esc(e.message)}</span>`}};
+$('#nOff').onclick = async () => {try {await saveSetting(NK(), {...curN(), on:false, updated:new Date().toISOString()}); $('#nMsg').textContent = 'Notice band ho gaya'; notice(false)} catch (e){$('#nMsg').innerHTML = `<span class="bad">${esc(e.message)}</span>`}};
 
 /* ---------- print list ---------- */
 let PL = st.get('plist', []);
