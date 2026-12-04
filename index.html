@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- This site is hosted on Netlify. Anyone can build and deploy a site
+     like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=2afbb729-2eff-4ac5-9785-0e6b91e5a935
+     Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Korangi Kamani Weights</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#b30f14">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="KK Weights">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Splash: logo animation, then opening ad -->
+<div id="splash"><div class="sp-logo"><div class="sp-anim" id="spMark"><img class="l-base" src="logo-base.png" alt="Korangi Kamani"><img class="l-red" src="logo-red.png" alt=""><span class="shine"></span></div><small>WEIGHT LIST &amp; CALCULATOR</small><div class="sp-bar"><i></i></div></div></div>
+<div id="ad" class="ad hide"></div>
+
+<!-- Login -->
+<section id="login" class="hide">
+  <form class="lg" id="lgForm" autocomplete="on">
+    <span class="lgo"><img class="lk" src="logo-black.png" alt="Korangi Kamani"><img class="lw" src="logo-white.png" alt="Korangi Kamani"></span>
+    <div class="seg lgseg" id="lgRole"><button type="button" data-r="staff" class="on tx" data-t="rstaff"></button><button type="button" data-r="admin" class="tx" data-t="radmin"></button></div>
+    <h1 class="tx" id="lgTitle"></h1><p class="tx" id="lgSub"></p>
+    <label class="tx" data-t="user"></label><input id="lgUser" autocomplete="username" autocapitalize="off" required>
+    <div style="height:12px"></div>
+    <label class="tx" data-t="pass"></label><input id="lgPass" type="password" autocomplete="current-password" required minlength="6">
+    <div class="err tx" id="lgErr"></div>
+    <button class="btn full tx" id="lgBtn" type="submit"></button>
+  </form>
+</section>
+
+<!-- App -->
+<div id="app" class="hide">
+<div class="wrap">
+  <header class="appbar">
+    <button class="ib" id="menuBtn" aria-label="Menu"><i data-ic="menu"></i></button>
+    <div class="brand"><span class="lgo" id="topMark"><img class="lk" src="logo-black.png" alt="Korangi Kamani"><img class="lw" src="logo-white.png" alt="Korangi Kamani"></span><small class="tx" data-t="tag"></small></div>
+    <div class="act">
+      <button class="ib" id="chatBtn" data-v="c" aria-label="Chat"><i data-ic="chat"></i><b class="chb hide">0</b></button>
+      <button class="ib" id="theme" aria-label="Day / Night"></button>
+      <button class="avatar" id="avBtn" aria-label="Menu"><span id="avL"></span></button>
+    </div>
+  </header>
+  <div class="ntc hide" id="ntc" role="status"><span class="ni">📢</span><div class="nt"><div class="ntr" id="ntr"></div></div><button class="nx" id="ntx" aria-label="Close">✕</button></div>
+  <div class="hero"><div class="hero-t"><h1 class="tx" id="hello"></h1><p class="tx" data-t="sub"></p><div class="stats" id="hstats"></div></div><svg class="kart" viewBox="0 0 360 230" role="img" aria-label="Kamani load test">
+  <defs>
+    <linearGradient id="lf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9cfd6"/><stop offset=".5" stop-color="#8e979f"/><stop offset="1" stop-color="#5d666e"/></linearGradient>
+    <linearGradient id="ld" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ef3b3b"/><stop offset="1" stop-color="#9e0d12"/></linearGradient>
+    <linearGradient id="ub" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3b434b"/><stop offset=".5" stop-color="#8b949c"/><stop offset="1" stop-color="#3b434b"/></linearGradient>
+  </defs>
+  <ellipse class="ks" cx="180" cy="212" rx="150" ry="9" fill="#000" opacity=".18"/>
+  <g class="kload"><rect x="128" y="14" width="104" height="54" rx="8" fill="url(#ld)"/><rect x="128" y="14" width="104" height="10" rx="5" fill="#fff" opacity=".18"/>
+    <text x="180" y="50" text-anchor="middle" font-family="Plus Jakarta Sans,sans-serif" font-weight="800" font-size="20" fill="#fff">10 TON</text></g>
+  <g class="kspring">
+    <path d="M20 112 Q180 160 340 112" stroke="url(#lf)" stroke-width="11" fill="none" stroke-linecap="round"/>
+    <path d="M40 124 Q180 168 320 124" stroke="url(#lf)" stroke-width="10" fill="none" stroke-linecap="round"/>
+    <path d="M64 136 Q180 175 296 136" stroke="url(#lf)" stroke-width="10" fill="none" stroke-linecap="round"/>
+    <path d="M92 147 Q180 181 268 147" stroke="url(#lf)" stroke-width="9" fill="none" stroke-linecap="round"/>
+    <path d="M120 157 Q180 186 240 157" stroke="url(#lf)" stroke-width="9" fill="none" stroke-linecap="round"/>
+    <path d="M146 166 Q180 190 214 166" stroke="url(#lf)" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <rect x="146" y="118" width="68" height="12" rx="3" fill="#2b3238"/>
+    <path d="M152 112 V196 M208 112 V196" stroke="url(#ub)" stroke-width="7" stroke-linecap="round"/>
+    <path d="M152 112 Q152 100 180 100 Q208 100 208 112" stroke="url(#ub)" stroke-width="7" fill="none"/>
+    <rect x="144" y="190" width="72" height="9" rx="3" fill="#2b3238"/>
+    <rect x="145" y="196" width="14" height="10" rx="2" fill="#d4161c"/><rect x="201" y="196" width="14" height="10" rx="2" fill="#d4161c"/>
+  </g>
+  <g class="kspark" stroke="#ef3b3b" stroke-width="3" stroke-linecap="round"><path d="M96 82 l-14 -8"/><path d="M90 96 l-18 0"/><path d="M264 82 l14 -8"/><path d="M270 96 l18 0"/></g>
+</svg></div>
+  <div class="tabs-wrap"><div class="tabs" id="tabs"><i class="tind" id="tind"></i><button data-v="h"><i data-ic="home"></i><span class="tx">Home</span></button><button data-v="w"><i data-ic="weight"></i><span class="tx" data-t="t1"></span></button><button data-v="r"><i data-ic="flame"></i><span class="tx" data-t="t6"></span></button><button data-v="l"><i data-ic="layers"></i><span class="tx" data-t="t7"></span></button><button data-v="p"><i data-ic="calc"></i><span class="tx" data-t="t2"></span></button><button data-v="f"><i data-ic="ruler"></i><span class="tx" data-t="t3"></span></button><button data-v="v"><i data-ic="tv"></i><span class="tx" data-t="t5"></span></button><button data-v="o"><i data-ic="lock"></i><span class="tx" data-t="t8"></span></button><button class="adm-only hide" id="admTab" data-v="a"><i data-ic="shield"></i><span class="tx" data-t="t4"></span></button></div></div>
+
+  <section class="view" id="v-w">
+    <div class="sbox"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q" type="search" autocomplete="off"><button class="qmic" id="qmic" aria-label="Voice"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
+    <div class="chips" id="chips"></div>
+    <div class="meta tx" id="meta"></div>
+    <div class="grid" id="list"></div>
+    <button class="more tx" id="more" data-t="more"></button>
+  </section>
+
+
+  <section class="view" id="v-r">
+    <div class="seg" id="rPer"><button data-p="made_3m" class="tx" data-t="p3"></button><button data-p="made_6m" class="tx" data-t="p6"></button><button data-p="made_12m" class="tx" data-t="p12"></button><button data-p="all" class="tx" data-t="pall"></button></div>
+    <div class="sbox"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="rq" type="search" autocomplete="off"></div>
+    <div class="chips" id="rchips"></div>
+    <div class="meta tx" id="rmeta"></div>
+    <div class="rlist" id="rlist"></div>
+    <button class="more tx" id="rmore" data-t="more"></button>
+  </section>
+
+  <section class="view" id="v-l">
+    <div class="sbox"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="lq" type="search" autocomplete="off"></div>
+    <div class="chips" id="lchips"></div>
+    <div class="meta tx" id="lmeta"></div>
+    <div class="lgrid" id="lgrid"></div>
+    <button class="more tx" id="lmore" data-t="more"></button>
+    <p class="note tx" data-t="lnote" style="text-align:center;margin-top:14px"></p>
+  </section>
+
+  <section class="view" id="v-o">
+    <div class="sbox"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="oq" type="search" autocomplete="off" placeholder="Search: FVR, NPR-71, MK383752…"></div>
+    <div class="chips" id="ochips"></div>
+    <div class="meta tx" id="ometa"></div>
+    <div class="lgrid" id="ogrid"></div>
+  </section>
+
+  <section class="view" id="v-c"><div class="chat" id="chat">
+    <aside class="ch-list"><div class="ch-top"><h2 class="tx" data-t="chat"></h2><div class="seg adm-only hide" id="chMode"><button data-m="me" class="on tx" data-t="chmine"></button><button data-m="all" class="tx" data-t="chevery"></button></div></div><div class="ch-items" id="chItems"></div></aside>
+    <div class="ch-thread" id="chThread"></div>
+  </div></section>
+  <section class="view" id="v-sc"></section>
+  <section class="view" id="v-s1"></section>
+  <section class="view" id="v-s2"></section>
+  <section class="view" id="v-s3"></section>
+
+  <section class="view" id="v-p">
+    <div class="panel">
+      <div class="card">
+        <div class="f"><div><label class="tx" data-t="w"></label><input id="pw" type="number" inputmode="decimal" value="90"></div><div><label class="tx" data-t="th"></label><input id="pt" type="number" inputmode="decimal" value="14"></div></div>
+        <div id="rows"></div>
+        <button class="add tx" id="addr" data-t="addrow"></button>
+        <div class="note tx" data-t="pnote"></div>
+      </div>
+      <div class="out" id="pres"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-f">
+    <div class="panel">
+      <div class="card">
+        <div class="f">
+          <div><label class="tx" data-t="w"></label><input id="fw" type="number" inputmode="decimal" value="90"></div>
+          <div><label class="tx" data-t="th"></label><input id="ft" type="number" inputmode="decimal" value="14"></div>
+          <div><label class="tx" data-t="lenft"></label><input id="fl" type="number" inputmode="decimal" value="20"></div>
+          <div><label class="tx" data-t="bars"></label><input id="fn" type="number" inputmode="numeric" value="1"></div>
+        </div>
+        <div class="pre" id="pre"></div>
+      </div>
+      <div class="out" id="fres"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-v">
+    <div class="tv">
+      <div class="tv-main"><div class="tv-frame" id="tvFrame"></div>
+        <div class="tv-bar"><button class="ib" id="tvPrev" aria-label="Previous"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <div class="tv-t"><b id="tvTitle"></b><div class="tv-prog"><i id="tvProg"></i></div></div>
+          <button class="ib" id="tvPlay" aria-label="Pause"></button>
+          <button class="ib" id="tvNext" aria-label="Next"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></button></div>
+      </div>
+      <div class="tv-list" id="tvList"></div>
+    </div>
+    <div class="card" id="fbPage" style="margin-top:16px"></div>
+  </section>
+
+  <section class="view" id="v-a">
+    <div class="adm">
+      <div class="card wide">
+        <h3>Active users</h3>
+        <p class="hint">Kaun abhi app chala raha hai — green = pichle 3 minute mein active. Har 30 second mein khud update hota hai.</p>
+        <div class="note" id="onlSum"></div>
+        <button class="mini" id="onlR" style="color:var(--ink);margin-top:8px">↻ Refresh</button>
+        <div class="scroll"><table class="tbl" id="onl"></table></div>
+      </div>
+      <div class="card wide">
+        <h3>Problem reports <span class="rpc" id="rpCount"></span></h3>
+        <p class="hint">Staff ne jo masle bataye. Theek ho jaye to "Hal ho gaya" dabayein.</p>
+        <button class="mini" id="rpR" style="color:var(--ink)">↻ Refresh</button>
+        <div class="rplist" id="rpList"></div>
+      </div>
+      <div class="card wide">
+        <h3>App settings (A to Z)</h3>
+        <p class="hint">App ka text, rang aur kaunse tabs dikhen — sab yahan se badlein. Logo aur ads "2" mein, staff "3", weights "4", social links "5", videos "6", notice "7" mein.</p>
+        <div class="f"><div><label>Tagline (logo ke saath)</label><input id="apTag" placeholder="Weight list aur calculator"></div><div><label>Salam ke neeche wali line</label><input id="apSub" placeholder="Koi bhi product search karein — 1 kamani ka weight dekhein."></div></div>
+        <div style="margin-top:12px"><label>Brand ka rang</label><div style="display:flex;gap:8px;align-items:center"><input type="color" id="apAcc" value="#d4161c" style="width:72px;padding:4px"><button class="btn ghost" id="apReset" type="button">Asli laal</button></div></div>
+        <label style="margin-top:16px">Tabs on / off</label><div class="aptabs" id="apTabs"></div>
+        <div id="apStock"></div>
+        <button class="btn full" id="apSave" style="margin-top:14px">Save karo</button><div class="note" id="apMsg"></div>
+      </div>
+      <div class="card wide">
+        <h3>OEM list edit</h3>
+        <p class="hint">OEM products add karein, badlein ya delete karein. Sections aise likhein: <b>70x10:64.92, 70x11:13.97</b>. Total khali chhorein to khud jor lega.</p>
+        <div class="f"><div><label>Customer</label><input id="oaC" placeholder="ISUZU"></div><div><label>Part number / item</label><input id="oaP" placeholder="NPR-71 RR (8983415350)"></div></div>
+        <div class="f" style="margin-top:12px"><div><label>Sections (size:kg)</label><input id="oaS" placeholder="70x10:45.49, 70x11:31.88"></div><div><label>Total kg (optional)</label><input id="oaW" type="number" step="0.01"></div></div>
+        <button class="btn full" id="oaAdd" style="margin-top:12px">+ OEM product add karo</button><div class="note" id="oaMsg"></div>
+        <input id="oaQ" placeholder="Search OEM…" style="margin-top:14px"><div class="scroll"><table class="tbl" id="oaT"></table></div>
+      </div>
+      <div class="card wide">
+        <h3>1. Production reports upload</h3>
+        <p class="hint">Excel (.xlsx / .xls) — monthly ya daily. Ek saath kai files select kar sakte hain. Same file dobara daalne se data double nahi hoga.</p>
+        <input type="file" id="upFiles" accept=".xlsx,.xls,.xlsm,.csv" multiple>
+        <div class="prog"><i id="upBar"></i></div>
+        <div class="note" id="upMsg"></div>
+        <details style="margin-top:12px"><summary class="note" style="cursor:pointer">Uploaded files</summary><div class="scroll"><table class="tbl" id="files"></table></div></details>
+      </div>
+      <div class="card">
+        <h3>2. Opening ads</h3>
+        <p class="hint">Image (JPG/PNG, 1080×1920 best) ya video (MP4, 5–10 sec, 8 MB tak). App kholte hi logo ke baad dikhega.</p>
+        <input type="file" id="adFile" accept="image/*,video/mp4,video/webm">
+        <div class="f" style="margin-top:12px"><div><label>Ad kitne second</label><input id="adSec" type="number" min="2" max="30" value="5"></div><div><label>Logo (PNG)</label><input type="file" id="logoFile" accept="image/png,image/svg+xml,image/webp,image/jpeg"></div></div>
+        <div class="note" id="adMsg"></div>
+        <div class="adlist" id="ads"></div>
+      </div>
+      <div class="card">
+        <h3>3. Staff logins</h3>
+        <p class="hint">Staff banayein, band karein (switch), naya password dein ya delete karein.</p>
+        <div class="f"><div><label>Naam</label><input id="sfName"></div><div><label>Username</label><input id="sfUser" autocapitalize="off"></div></div>
+        <div style="margin-top:12px"><label>Password (6+)</label><input id="sfPass" type="text" autocomplete="off"></div>
+        <button class="btn full" id="sfAdd" style="margin-top:12px">+ Staff banao</button>
+        <div class="note" id="sfMsg"></div>
+        <div class="scroll"><table class="tbl" id="staff"></table></div>
+      </div>
+      <div class="card">
+        <h3>4. Weight theek karo</h3>
+        <p class="hint">Koi weight ghalat hai to product dhoond ke sahi weight likhein, ya chhupa dein.</p>
+        <input id="fxQ" placeholder="Search product…">
+        <div class="scroll"><table class="tbl" id="fx"></table></div>
+      </div>
+      <div class="card wide">
+        <h3>6. Facebook videos (KK TV)</h3>
+        <p class="hint">Facebook video ya reel ka link daalein (Share → Copy link). App ke "KK TV" tab mein ek ke baad ek chalti rahengi.</p>
+        <div class="f"><div><label>Video / reel link</label><input id="fvUrl" placeholder="https://www.facebook.com/reel/…"></div><div><label>Title (optional)</label><input id="fvTitle" placeholder="Ultimate Load Test"></div></div>
+        <div class="f" style="margin-top:12px"><div><label>Har video kitne second</label><input id="fvSec" type="number" min="10" max="600" value="45"></div><div style="display:flex;align-items:end"><button class="btn full" id="fvAdd">+ Video add karo</button></div></div>
+        <div class="note" id="fvMsg"></div>
+        <div class="scroll"><table class="tbl" id="fvTab"></table></div>
+      </div>
+      <div class="card wide">
+        <h3>7. Notice (staff ko announcement)</h3>
+        <p class="hint">Har line = alag notice. App ke upar chalti patti (ticker) mein ya kholte hi popup mein dikhega. Save karte hi sab ke phone pe 5 minute ke andar aa jata hai.</p>
+        <textarea id="nTxt" rows="4" placeholder="Kal Sunday chhutti hai&#10;Naye rates 1 January se lagu honge"></textarea>
+        <div class="f" style="margin-top:12px">
+          <div><label>Kaise dikhaye</label><select id="nMode"><option value="ticker">Chalti patti (ticker)</option><option value="popup">Popup (ek dafa)</option><option value="both">Dono</option></select></div>
+          <div><label>Rang</label><select id="nTone"><option value="red">Laal (zaroori)</option><option value="dark">Kaala</option><option value="green">Hara (khushkhabri)</option><option value="blue">Neela (info)</option></select></div>
+        </div>
+        <div class="ntc-prev" id="nPrev"></div>
+        <div class="pbtns" style="margin-top:12px"><button class="btn ghost" id="nOff">Notice band karo</button><button class="btn" id="nSave">Notice chalao</button></div>
+        <div class="note" id="nMsg"></div>
+      </div>
+      <div class="card">
+        <h3>5. Social links</h3>
+        <p class="hint">App ke neeche icons ban jayenge.</p>
+        <div id="socF"></div>
+        <button class="btn full" id="socSave" style="margin-top:12px">Save</button>
+        <div class="note" id="socMsg"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer><div class="soc" id="soc"></div><div class="tx" id="foot"></div></footer>
+</div>
+</div>
+
+<nav class="bnav" id="bnav"><i class="bind" id="bind"></i><button data-v="h"><b class="pi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></b><span class="tx">Home</span></button><button data-v="w"><b class="pi"><i data-ic="weight"></i></b><span class="tx" data-t="t1"></span></button><button data-v="r"><b class="pi"><i data-ic="flame"></i></b><span class="tx" data-t="t6"></span></button><button data-v="l"><b class="pi"><i data-ic="layers"></i></b><span class="tx" data-t="t7b"></span></button><button id="bMore"><b class="pi"><i data-ic="grid"></i><b class="chb bn-chb hide">0</b></b><span class="tx" data-t="more2"></span></button></nav>
+<div class="dov" id="dov"></div>
+<aside class="drawer" id="drawer" aria-label="Menu">
+  <div class="dr-logo lgo"><img class="lk" src="logo-black.png" alt="Korangi Kamani"><img class="lw" src="logo-white.png" alt="Korangi Kamani"></div>
+  <div class="dr-h"><div class="dr-av" id="drAv"></div><div class="dr-who"><b id="drName"></b><span class="dr-role" id="drRole"></span></div><button class="ib sm" id="drX" aria-label="Close"><i data-ic="x"></i></button></div>
+  <nav class="dr-nav">
+      <div class="dr-sec"><span class="tx" data-t="sg_w"></span></div>
+      <button class="dr-it" data-v="w"><i data-ic="weight"></i><span class="tx" data-t="t1l"></span></button>
+      <button class="dr-it" data-v="r"><i data-ic="flame"></i><span class="tx" data-t="t6"></span></button>
+      <button class="dr-it" data-v="l"><i data-ic="layers"></i><span class="tx" data-t="t7"></span></button>
+      <button class="dr-it" data-v="o"><i data-ic="lock"></i><span class="tx" data-t="t8"></span><em class="tx" data-t="locked"></em></button>
+      <div class="dr-sec"><span class="tx" data-t="sg_c"></span></div>
+      <button class="dr-it" data-v="p"><i data-ic="calc"></i><span class="tx" data-t="t2"></span></button>
+      <button class="dr-it" data-v="f"><i data-ic="ruler"></i><span class="tx" data-t="t3"></span></button>
+      <div class="dr-sec stk"><span class="tx" data-t="sg_s"></span><b class="new">NEW</b></div>
+      <button class="dr-it" data-v="sc"><i data-ic="chart"></i><span class="tx" data-t="scn"></span></button>
+      <button class="dr-it" data-v="s1"><i data-ic="factory"></i><span class="tx" data-t="s1"></span></button>
+      <button class="dr-it" data-v="s2"><i data-ic="store"></i><span class="tx" data-t="s2"></span></button>
+      <button class="dr-it" data-v="s3"><i data-ic="building"></i><span class="tx" data-t="s3"></span></button>
+      <div class="dr-sec"><span class="tx" data-t="sg_m"></span></div>
+      <button class="dr-it" id="drAI"><i data-ic="mic"></i><span class="tx">KK AI ✦ (poochein)</span></button>
+      <button class="dr-it ntf-on" id="drNtf"><i data-ic="bell"></i><span class="tx">🔔 Notifications ON karein</span></button>
+      <button class="dr-it" data-v="c"><i data-ic="chat"></i><span class="tx" data-t="chat"></span><b class="chb dr-chb hide">0</b></button>
+      <button class="dr-it" data-v="v"><i data-ic="tv"></i><span class="tx" data-t="t5"></span></button>
+      <button class="dr-it" id="drPrint"><i data-ic="printer"></i><span class="tx" data-t="plist"></span><em id="drPN">0</em></button>
+      <button class="dr-it" id="drReport"><i data-ic="alert"></i><span class="tx" data-t="rp"></span></button>
+      <button class="dr-it adm-only hide" data-v="a"><i data-ic="shield"></i><span class="tx" data-t="t4"></span></button>
+  </nav>
+  <div class="dr-f"><div class="seg" id="lang"><button data-l="en">EN</button><button data-l="hi">Roman</button><button data-l="ur" class="u">اردو</button></div><button class="dr-out" id="logout"><i data-ic="logout"></i><span class="tx" data-t="logout"></span></button></div>
+</aside>
+<div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
+<button class="vfab hide" id="vfab" aria-label="Voice"><span class="vr"></span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+<button class="fab hide" id="fab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg><span class="tx" data-t="plist"></span><b id="fabN">0</b></button>
+<div class="ov" id="pov"><div class="sheet psheet" id="psheet"></div></div>
+<div id="printArea" aria-hidden="true"></div>
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script src="kkparse.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
