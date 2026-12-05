@@ -1404,3 +1404,22 @@ body.guest #ntfBtn,body.guest #drNtfP{display:none!important}
 .bub.vn-tmp.err{opacity:1;background:var(--soft);color:var(--ink)}
 .vn-retry{border:0;background:var(--red);color:#fff;border-radius:10px;padding:4px 10px;margin-inline-start:6px;font:700 12.5px 'Plus Jakarta Sans',sans-serif;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.ch-rd{animation:none}}
+
+/* ================= v50: naqli (fake) touch animations band =================
+   Click/tap par phailne wale gol ripple, mouse ke saath cards ka 3D jhukna + roshni, dabane par button ka
+   chhota/bara hona, tab badalne par icon ka uchhalna, aur mic button ke gird hamesha chalti "tap" ring — sab hata diye.
+   Asli haalat batane wale ishare (recording ka laal dot, AI ke "soch raha hai" dots, call ki ghanti) waise hi hain. */
+.rip{display:none!important}
+.pc,.rr,.lc{transform:none!important;will-change:auto!important;transition:box-shadow .2s,border-color .2s!important}
+.pc:hover,.rr:hover,.lc:hover{--ty:0px}
+.pc::after{display:none!important}
+.tabs button:active,.chip:active,.qmic:active,#qmic:active,.vfab:hover,.vfab:active,.vmic:active,.ib:active,.bnav button:active .pi,
+.pc:active,.rr:active,.lc:active,.hm-t:active,.pg-b:active,.cb:active svg,.sc-card:active,.sc-pm:active,.sc-chips button:active,.sc-step button:active,
+.btn:active,.dr-it:active,.more:active,.avatar:active,.ch-it:active,.kmic:active,.ksend:active{transform:none!important}
+.qmic:active,#qmic:active{transform:translateY(-50%)!important}
+.tabs button.on svg,.bnav button.on .pi svg,.dr-it.on svg,.chb{animation:none!important}
+.vfab .vr{display:none!important}
+/* dabane par sirf halka sa rang badle (bina hilay) — pata chale ke tap hua */
+.btn:active,.ib:active,.chip:active,.tabs button:active,.bnav button:active,.dr-it:active,.hm-t:active,.pc:active,.rr:active,.lc:active,.sc-card:active,.more:active,.ch-it:active{filter:brightness(.93)}
+/* mouse le jane par cheezon ka upar uthna / ghoomna bhi band (sirf border ka rang badalta hai) */
+.chip:hover,.rr:hover,.hm-t:hover,.hm-t:hover .hm-ic{transform:none!important}

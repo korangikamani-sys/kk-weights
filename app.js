@@ -1447,19 +1447,7 @@ $('#oaAdd').onclick = async () => {
 
 /* ---------- v5c: motion & depth ---------- */
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
-document.addEventListener('pointerdown', e => {
-  if (RM) return; const el = e.target.closest('.btn,.chip,.dr-it,.bnav button,.pc,.rr,.ib,.tabs button,.more,.dr-out,.avatar,.ch-it'); if (!el || el.id === 'chatBtn') return;
-  const r = el.getBoundingClientRect(), s = Math.max(r.width, r.height) * 2.2, x = document.createElement('span');
-  x.className = 'rip'; x.style.cssText = `width:${s}px;height:${s}px;left:${e.clientX - r.left - s / 2}px;top:${e.clientY - r.top - s / 2}px`;
-  el.appendChild(x); setTimeout(() => x.remove(), 700);
-}, {passive:true});
-if (!RM && matchMedia('(hover: hover) and (pointer: fine)').matches){
-  document.addEventListener('pointermove', e => {
-    const k = e.target.closest('.pc,.rr,.lc'); if (!k) return; const r = k.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
-    k.style.setProperty('--rx', (-y * 5).toFixed(2) + 'deg'); k.style.setProperty('--ry', (x * 7).toFixed(2) + 'deg'); k.style.setProperty('--mx', ((x + .5) * 100).toFixed(1) + '%'); k.style.setProperty('--my', ((y + .5) * 100).toFixed(1) + '%');
-  }, {passive:true});
-  document.addEventListener('pointerout', e => {const k = e.target.closest && e.target.closest('.pc,.rr,.lc'); if (k && !k.contains(e.relatedTarget)){k.style.removeProperty('--rx'); k.style.removeProperty('--ry')}}, {passive:true});
-}
+/* v50: naqli touch effects band — click par phailne wale gol ripple aur mouse ke saath cards ka 3D jhukna hata diya */
 function bnind(){
   const nav = $('#bnav'), b = $('#bnav button.on'), i = $('#bind'); if (!nav || !i) return;
   if (!b || !b.offsetWidth){i.style.opacity = 0; return}
