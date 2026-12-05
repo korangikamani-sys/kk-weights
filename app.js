@@ -467,7 +467,7 @@ function kOpen(listen){
   document.body.classList.add('kp-on'); kp.classList.add('on'); $('#kpbg').classList.add('on'); $('#kkbot').classList.remove('say');
   if (!kpm.children.length) kAdd(`<div class="kb a"><b class="kn">KK ASSISTANT</b>Salam ${esc(((me && (me.full_name || me.username)) || '').split(' ')[0])}! 👋 Main KK ka assistant hoon. Mic dabayein aur bolein — jaise <i>“mazda front 10 patte 70 by 8 ka wazan”</i> — ya neeche likh dein.</div>`);
   if (!P.length) load(); if (!LS.length) loadLoose();
-  if (listen) setTimeout(kRec, 250);
+  if (listen){getMic().catch(() => {}); setTimeout(kRec, 250)}   // v49: mic ki request isi tap mein (iPhone)
 }
 function kClose(){kStop(true); kStopAll(); kState(''); document.body.classList.remove('kp-on'); kp.classList.remove('on'); $('#kpbg').classList.remove('on')}
 $('#kpx').onclick = kClose; $('#kpbg').onclick = kClose;
@@ -535,15 +535,32 @@ let kAC = null, kSrcs = [], kPlayId = 0, kTTSoff = 0; const kTTSc = new Map();
 const kSess = t => {try {if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t} catch (e){}};
 /* mic stream ek dafa lo, baar baar nahi (iPhone har getUserMedia par dobara poochta hai) */
 let kMic = null, kMicT = null;
-async function getMic(){
+/* v49 iPhone fix: getUserMedia hamesha tap ke andar foran chalao (setTimeout ke baad iPhone app mein ijazat ka popup nahi aata),
+   ek hi waqt mein do request na jayein (do popup), aur "muted" (call / Siri ke baad) mic dobara lo warna khamoshi record hoti hai */
+let kMicP = null;
+function getMic(){
   clearTimeout(kMicT);
-  if (kMic && kMic.getAudioTracks().some(t => t.readyState === 'live' && t.enabled)) return kMic;
+  if (kMic && kMic.getAudioTracks().some(t => t.readyState === 'live' && t.enabled && !t.muted)) return Promise.resolve(kMic);
+  if (kMicP) return kMicP;
+  if (kMic){try {kMic.getTracks().forEach(t => t.stop())} catch (e){} kMic = null}
+  const md = navigator.mediaDevices;
+  if (!md || !md.getUserMedia){const e = new Error('Is browser mein mic nahi chalta'); e.name = 'NoMediaDevices'; return Promise.reject(e)}
   kSess('play-and-record');
-  kMic = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true, channelCount:1}});
-  try {st.set('micok', Date.now())} catch (e){}
-  return kMic;
+  kMicP = md.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}})
+    .then(s => {kMic = s; try {st.set('micok', Date.now()); st.set('micdeny', 0)} catch (e){} s.getAudioTracks().forEach(t => t.addEventListener('ended', () => {if (kMic === s) kMic = null}));  return s})
+    .catch(e => {if (e && /NotAllowed|Security/.test(e.name)) try {st.set('micdeny', Date.now())} catch (x){} kSess('auto'); throw e})
+    .finally(() => {kMicP = null});
+  return kMicP;
 }
-function relMic(ms){clearTimeout(kMicT); kMicT = setTimeout(() => {if (kR) return; try {kMic && kMic.getTracks().forEach(t => t.stop())} catch (e){} kMic = null; kSess('auto')}, ms == null ? 120000 : ms)}
+/* mic error ka saaf matlab (sirf "ijazat" nahi — busy / nahi mila / in-app browser bhi) */
+function micErrMsg(e){
+  const n = (e && e.name) || '';
+  if (n === 'NoMediaDevices') return isIOS ? 'Is browser mein mic nahi chalta — app ko Safari mein kholein (ya Home Screen wali app se).' : 'Is browser mein mic nahi chalta — Chrome mein kholein.';
+  if (/NotFound|Overconstrained/.test(n)) return 'Is device mein mic nahi mila.';
+  if (/NotReadable|Abort|TrackStart/.test(n)) return 'Mic kisi aur app (call / WhatsApp / camera) mein busy hai — wo band karke dobara dabayein.';
+  return 'Mic ki ijazat nahi mili — "Allow" karein (tareeqa neeche hai).';
+}
+function relMic(ms){clearTimeout(kMicT); kMicT = setTimeout(() => {if (kR || (typeof VN !== 'undefined' && VN)) return; try {kMic && kMic.getTracks().forEach(t => t.stop())} catch (e){} kMic = null; kSess('auto')}, ms == null ? 120000 : ms)}
 document.addEventListener('visibilitychange', () => {if (document.hidden) relMic(0)});
 function kACtx(){try {if (!kAC){const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; kAC = new C()} if (kAC.state !== 'running') kAC.resume().catch(() => {}); return kAC} catch (e){return null}}
 ['pointerdown', 'touchend', 'keydown'].forEach(ev => addEventListener(ev, () => {const c = kACtx(); if (c && !kACtx.unl){try {const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, 22050); s.connect(c.destination); s.start(0); kACtx.unl = true} catch (e){}}}, {capture:true, passive:true}));
@@ -609,28 +626,35 @@ async function kRec(){
   if (kR){kStop(false); return} if (kBusy) return;
   kStopAll();
   kSess('play-and-record'); let stream; try {stream = await getMic()}
-  catch (e){$('#kst').textContent = 'Mic ki ijazat chahiye — ya likh kar poochein.'; micPrompt(true); return}
-  const ac = new (window.AudioContext || window.webkitAudioContext)(), an = ac.createAnalyser(); an.fftSize = 1024; ac.createMediaStreamSource(stream).connect(an);
+  catch (e){$('#kst').textContent = micErrMsg(e) + ' Ya likh kar poochein.'; if (!/NotFound|NotReadable|Abort/.test((e && e.name) || '')) micPrompt(true); return}
+  if (!window.MediaRecorder){$('#kst').textContent = 'Is browser mein recording nahi chalti — likh kar poochein.'; relMic(0); return}
+  /* iPhone: tap ke baad naya AudioContext "suspended" rehta tha -> level 0 -> "kuch sunai nahi diya" aur awaaz AI tak jati hi nahi thi.
+     Ab pehle se unlock shuda context use hota hai; phir bhi level na mile to khud-band ke bajaye "dabakar bhejo" mode. */
+  let ac = kACtx(), own = false; if (!ac){ac = new (window.AudioContext || window.webkitAudioContext)(); own = true}
+  try {if (ac.state !== 'running') ac.resume().catch(() => {})} catch (e){}
+  const an = ac.createAnalyser(); an.fftSize = 1024; const msrc = ac.createMediaStreamSource(stream); msrc.connect(an);
   const buf = new Float32Array(an.fftSize), bars = $$('#kwave i'), chunks = [];
-  let mt = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', ''].find(x => !x || (window.MediaRecorder && MediaRecorder.isTypeSupported(x)));
-  const rec = new MediaRecorder(stream, mt ? {mimeType:mt} : undefined); kR = {rec, cancel:false};
+  let mt = (isIOS || /^((?!chrome|android).)*safari/i.test(navigator.userAgent) ? ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', ''] : ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', '']).find(x => !x || (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(x)));
+  let rec; try {rec = new MediaRecorder(stream, mt ? {mimeType:mt} : undefined)} catch (e){rec = new MediaRecorder(stream)} kR = {rec, cancel:false};
   rec.ondataavailable = e => e.data.size && chunks.push(e.data);
   kp.classList.add('rec'); $('#kmic').classList.add('on'); kState('listen'); $('#kst').textContent = 'Sun raha hoon… bolein (khamosh hote hi bhej doon ga)';
-  const t0 = Date.now(); let spoke = false, lastV = Date.now(), noise = 0.01, raf;
+  const t0 = Date.now(); let spoke = false, lastV = Date.now(), noise = 0.01, raf, peak = 0, manual = false;
   const tick = () => {
-    an.getFloatTimeDomainData(buf); let s = 0; for (const x of buf) s += x * x; const rms = Math.sqrt(s / buf.length);
+    if (!kR) return;
+    an.getFloatTimeDomainData(buf); let s = 0; for (const x of buf){s += x * x; if (x > peak || -x > peak) peak = Math.abs(x)} const rms = Math.sqrt(s / buf.length);
+    if (!manual && peak === 0 && Date.now() - t0 > 1500){manual = true; spoke = true; $('#kst').textContent = '🎙️ Recording chal rahi hai — bolein, phir mic dobara dabayein (bhej doon ga)'}
     if (Date.now() - t0 < 400) noise = Math.max(noise, rms);
     const lv = Math.min(1, rms * 9); $('#kmic').style.setProperty('--lv', lv);
     bars.forEach((b, i) => b.style.setProperty('--h', Math.min(1, lv * (0.45 + Math.abs(Math.sin(Date.now() / 140 + i * 1.3)) * .9))));
     if (rms > Math.max(0.025, noise * 2.2)){spoke = true; lastV = Date.now()}
     const el = Date.now() - t0;
-    if ((spoke && Date.now() - lastV > 1400 && el > 1200) || el > 15000 || (!spoke && el > 7000)){if (!spoke) kR.cancel = true; kStop(kR.cancel); return}
+    if (manual ? el > 15000 : ((spoke && Date.now() - lastV > 1400 && el > 1200) || el > 15000 || (!spoke && el > 7000))){if (!spoke) kR.cancel = true; kStop(kR.cancel); return}
     raf = requestAnimationFrame(tick);
   };
   rec.onstop = async () => {
     cancelAnimationFrame(raf); relMic(); const cancel = kR && kR.cancel; kR = null;
     kp.classList.remove('rec'); $('#kmic').classList.remove('on'); kState(''); $('#kst').textContent = '';
-    try {await ac.close()} catch (e){}
+    try {msrc.disconnect()} catch (e){} if (own) try {await ac.close()} catch (e){}
     if (cancel || !chunks.length){if (!spoke) $('#kst').textContent = 'Kuch sunai nahi diya — mic dabakar dobara bolein.'; return}
     try {
       const raw = await new Blob(chunks).arrayBuffer(), dc = new (window.AudioContext || window.webkitAudioContext)();
@@ -758,7 +782,7 @@ const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platfo
 async function micState(){try {const p = await navigator.permissions.query({name:'microphone'}); return p.state} catch (e){return 'unknown'}}
 async function micAsk(silent){
   try {await getMic(); relMic(); st.set('micok', Date.now()); if (!silent) toast('🎙️ Mic on ho gaya ✓'); return true}
-  catch (e){if (!silent) toast('Mic ki ijazat nahi mili — neeche tareeqa dekhein'); return false}
+  catch (e){if (!silent) toast(micErrMsg(e)); return false}
 }
 async function micPrompt(force){
   if (!me || !navigator.mediaDevices) return;
@@ -770,10 +794,16 @@ async function micPrompt(force){
   ov.querySelector('.sc-sh').innerHTML = `<div class="sc-grab"></div><div class="sh-h"><div><div class="g">🎙️ KK AI</div><h2>Mic on karein</h2></div><button class="ib" id="micX" aria-label="Band">✕</button></div>
     <p style="margin:4px 0 12px">KK AI se bol kar poochne ke liye mic ki ijazat chahiye. Neeche button dabayein aur <b>"Allow"</b> karein.</p>
     <button class="btn full" id="micGo" style="height:54px;font-size:16px">🎙️ Mic on karo</button>
-    ${isIOS ? `<div class="card" style="margin-top:14px;font-size:13.5px;line-height:1.5"><b>Har dafa na poochhe — hamesha ke liye:</b><br>
+    ${isIOS ? (matchMedia('(display-mode: standalone)').matches || navigator.standalone ? `<div class="card" style="margin-top:14px;font-size:13.5px;line-height:1.55"><b>📱 Home Screen wali KK app mein:</b><br>
+      1. Upar wala button dabayein → popup mein <b>"Allow"</b>.<br>
+      2. Popup na aaye / pehle "Don't Allow" daba diya tha: app ko <b>poora band karein</b> (neeche se upar swipe karke app hata dein), dobara kholein aur mic dabayein.<br>
+      3. Phir bhi na chale: iPhone <b>Settings → Apps → Safari → Microphone → "Ask"</b> ya <b>"Allow"</b> karein.<br>
+      4. <b>Settings → Screen Time → Content &amp; Privacy → Microphone → Allow Changes</b> (agar Screen Time on hai).<br>
+      <small style="opacity:.7">iPhone har dafa app kholne par ek baar poochta hai — ye Apple ka qaida hai, app ki ghalti nahi.</small></div>` : `<div class="card" style="margin-top:14px;font-size:13.5px;line-height:1.55"><b>Har dafa na poochhe — hamesha ke liye:</b><br>
       <b>Safari:</b> address bar mein <b>"aA"</b> → <b>Website Settings</b> → <b>Microphone → Allow</b><br>
       <b>Ya:</b> iPhone <b>Settings → Apps → Safari → Microphone → Allow</b><br>
-      <b>Chrome:</b> iPhone <b>Settings → Apps → Chrome → Microphone ON</b></div>` : ''}`;
+      <b>Chrome:</b> iPhone <b>Settings → Apps → Chrome → Microphone ON</b><br>
+      <small style="opacity:.7">WhatsApp / Facebook ke andar link khula ho to wahan mic nahi chalta — Safari mein kholein.</small></div>`) : ''}`;
   ov.classList.add('on');
   $('#micX').onclick = () => ov.classList.remove('on');
   $('#micGo').onclick = async () => {if (await micAsk()) ov.classList.remove('on')};
@@ -957,7 +987,7 @@ function nPrev(){const items = $('#nTxt').value.split('\n').map(x => x.trim()).f
 $('#nSave').onclick = async () => {
   const items = $('#nTxt').value.split('\n').map(x => x.trim()).filter(Boolean);
   if (!items.length){$('#nMsg').innerHTML = '<span class="bad">Pehle notice likhein</span>'; return}
-  try {await saveSetting(NK(), {on:true, items, mode:$('#nMode').value, tone:$('#nTone').value, updated:new Date().toISOString()}); $('#nMsg').innerHTML = '<span class="ok">Notice chal gaya ✓</span>'; notice(false)} catch (e){$('#nMsg').innerHTML = `<span class="bad">${esc(e.message)}</span>`}
+  try {await saveSetting(NK(), {on:true, items, mode:$('#nMode').value, tone:$('#nTone').value, updated:new Date().toISOString()}); $('#nMsg').innerHTML = '<span class="ok">Notice chal gaya ✓</span>'; notice(false); if ($('#nPush') && $('#nPush').checked) ntfSend({kind:'notice', icon:'📢', title:'Notice', body:items.join(' • ').slice(0, 600)}, true).then(r => {$('#nMsg').innerHTML += ` <span class="ok">· 🔔 panel + ${r && r.sent != null ? r.sent + ' phones' : 'push'}</span>`}).catch(e => {$('#nMsg').innerHTML += ` <span class="bad">· panel: ${esc(e.message)}</span>`})} catch (e){$('#nMsg').innerHTML = `<span class="bad">${esc(e.message)}</span>`}
 };
 $('#nOff').onclick = async () => {try {await saveSetting(NK(), {...curN(), on:false, updated:new Date().toISOString()}); $('#nMsg').textContent = 'Notice band ho gaya'; notice(false)} catch (e){$('#nMsg').innerHTML = `<span class="bad">${esc(e.message)}</span>`}};
 
@@ -1517,11 +1547,13 @@ async function chThread(conv, ro, keep){
   $$('#chItems .ch-it').forEach(b => b.classList.toggle('on', b.dataset.cv === conv));
   await chPull();
 }
+/* v49: voice message columns (purane database par khud basic columns pe aa jata hai) */
+const VN_BASIC = 'id,conv,sender,body,created_at'; let VN_COLS = VN_BASIC + ',kind,media,dur', VN_OK = true;
 async function chPull(){
   if (!chConv || chBusy) return; chBusy = true;
   try {
     const conv = chConv;
-    let q = sb.from('chat_messages').select('id,conv,sender,body,created_at').eq('conv', conv);
+    let q = sb.from('chat_messages').select(VN_COLS).eq('conv', conv);
     const r = chLast ? await q.gt('created_at', chLast).order('created_at', {ascending:true}) : await q.order('created_at', {ascending:false}).limit(150);
     if (conv !== chConv) return;
     let d = r.data || []; if (!chLast) d = d.reverse();
@@ -1531,7 +1563,7 @@ async function chPull(){
       const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 80, empty = box.querySelector('.ch-empty'); if (empty) empty.remove();
       const showWho = conv === 'all' || conv.startsWith('g:') || chRO;
       box.insertAdjacentHTML('beforeend', d.map(m => {const dl = dayLbl(m.created_at), day = dl !== box._day ? `<div class="ch-day tx">${esc(dl)}</div>` : ''; box._day = dl; const mine = m.sender === meId() && !chRO;
-        return day + `<div class="bub ${mine ? 'me' : 'them'}">${showWho && !mine ? `<span class="who">${esc(pName(m.sender))}</span>` : ''}${esc(m.body)}<time>${hm(m.created_at)}${mine ? `<i class="tk sent" data-ts="${esc(m.created_at)}"></i>` : ''}</time></div>`}).join(''));
+        return day + `<div class="bub ${mine ? 'me' : 'them'}">${showWho && !mine ? `<span class="who">${esc(pName(m.sender))}</span>` : ''}${m.kind === 'voice' && m.media ? vnHtml(m) : esc(m.body)}<time>${hm(m.created_at)}${mine ? `<i class="tk sent" data-ts="${esc(m.created_at)}"></i>` : ''}</time></div>`}).join(''));
       chLast = d[d.length - 1].created_at;
       if (atEnd || d.some(m => m.sender === meId())) box.scrollTop = box.scrollHeight;
       if (!chRO){try {await sb.from('chat_reads').upsert({user_id:meId(), conv, last_read:new Date().toISOString()}, {onConflict:'user_id,conv'})} catch (e){} if (CI[conv]) CI[conv].unread = 0; chBadge()}
@@ -1899,6 +1931,7 @@ if ($('#azTest')) $('#azTest').onclick = () => {kTTSoff = 0; kTTSc.clear(); kSpe
   const MAP = [
     [/App settings/i, '⚙️', 'App settings', 'tabs on off rang color tagline heading supply chain stock chalu band', 1],
     [/Staff logins/i, '👥', 'Staff logins', 'staff user banda login password naya delete band', 2],
+    [/Notifications/i, '🔔', 'Notifications (ghanti)', 'notification ghanti bell naya feature push panel elaan', 2.5],
     [/Notice/i, '📢', 'Notice / announcement', 'notice elaan ticker popup patti message', 3],
     [/AI awaaz/i, '🔊', 'AI awaaz (Asad)', 'awaaz voice azure asad ai bolna key', 4],
     [/Weight theek/i, '⚖️', 'Weight theek karo', 'weight wazan ghalat theek chhupao hide override', 5],
@@ -2042,4 +2075,232 @@ async function guestAdmin(){
   $('#gsLog').innerHTML = rows.length ? `<tr><th>Naam</th><th>Login</th><th>Logout</th><th>Device</th></tr>` + rows.map(r => `<tr><td>${esc(r.n)}</td><td style="white-space:nowrap">${esc(fm(r.in))}</td><td style="white-space:nowrap">${r.out ? esc(fm(r.out)) : (r === latest && live && !r.out ? '<b style="color:#16a34a">● Online</b>' : '<span style="opacity:.7">Logout nahi kiya</span>')}</td><td>${esc(r.dev || '–')}</td></tr>`).join('') : '<tr><td class="note">Abhi tak koi guest nahi aaya.</td></tr>';
 }
 if ($('#gsR')) $('#gsR').onclick = () => guestAdmin();
+
+/* ================= v49: chat voice message · notification panel (ghanti) · naye features ka elaan ================= */
+
+/* ---------- 1) Chat mein voice message (WhatsApp jaisa) ---------- */
+// database mein voice columns na hon to chat purane tareeqe se chalti rahe (mic button chhup jata hai)
+(async () => {try {const r = await sb.from('chat_messages').select('kind,media,dur').limit(1); if (r && r.error && /column|42703|schema cache/i.test((r.error.message || '') + (r.error.code || ''))){VN_COLS = VN_BASIC; VN_OK = false; $$('.ch-vo').forEach(b => b.remove())}} catch (e){}})();
+const VN_MAX = 120;   // zyada se zyada 2 minute
+const IS_APPLE = isIOS || /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+/* recording format: Apple = m4a (AAC); baaqi = AAC mp4 agar mile, warna webm -> bhejne se pehle WAV (taake iPhone par bhi chale) */
+const VN_MT = (() => {try {if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return ''; return (IS_APPLE ? ['audio/mp4', 'audio/aac', 'audio/webm;codecs=opus'] : ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm']).find(x => MediaRecorder.isTypeSupported(x)) || ''} catch (e){return ''}})();
+const VPLAY = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>', VPAUSE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4.2" height="15" rx="1.2"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.2"/></svg>';
+let VN = null;
+const vnFmt = s => {s = Math.max(0, Math.round(+s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')};
+function vnHtml(m){const d = +m.dur || 0; return `<span class="vn" data-p="${esc(m.media)}" data-d="${d}"><button type="button" class="vn-pl" aria-label="Play">${VPLAY}</button><span class="vn-tr"><span class="vn-bar"><i></i></span><small class="vn-t">${vnFmt(d)}</small></span><span class="vn-ic" aria-hidden="true">🎤</span></span>`}
+function micOff(){if (kR || VN) return; clearTimeout(kMicT); try {kMic && kMic.getTracks().forEach(t => t.stop())} catch (e){} kMic = null; kSess('auto')}
+
+function vnBind(){
+  const f = $('#chForm'); if (!f || f._vn || !VN_OK) return; f._vn = 1;
+  const inp = $('#chIn'), send = f.querySelector('.btn'); if (!inp || !send) return;
+  send.classList.add('ch-snd');
+  send.insertAdjacentHTML('beforebegin', `<button type="button" class="btn ch-vo" id="chVo" aria-label="Voice message" title="Voice message">${ic('mic', 21)}</button>`);
+  f.insertAdjacentHTML('beforeend', `<div class="ch-rec" id="chRec"><button type="button" class="ch-rx" id="chRx" aria-label="Cancel" title="Cancel">${ic('x', 20)}</button><span class="ch-rd"></span><b id="chRt">0:00</b><span class="ch-lv"><i id="chLv"></i></span><button type="button" class="btn ch-rs" id="chRs" aria-label="Bhejo" title="Bhejo">${ic('send', 20)}</button></div>`);
+  const sync = () => f.classList.toggle('empty', !inp.value.trim());
+  inp.addEventListener('input', sync); f.addEventListener('submit', () => setTimeout(sync, 0)); sync();
+  $('#chVo').onclick = vnStart; $('#chRx').onclick = () => vnStop(true); $('#chRs').onclick = () => vnStop(false);
+}
+function vnStart(){
+  if (VN || !chConv || chRO) return;
+  if (kR) kStop(true);
+  const conv = chConv, p = getMic();   // isi tap ke andar (iPhone)
+  kStopAll(); vnPlayStop();
+  p.then(stream => {
+    if (VN || chConv !== conv) {relMic(); return}
+    if (!window.MediaRecorder){toast('Is browser mein recording nahi chalti'); relMic(0); return}
+    let rec; try {rec = new MediaRecorder(stream, VN_MT ? {mimeType:VN_MT} : undefined)} catch (e){try {rec = new MediaRecorder(stream)} catch (x){toast('Recording shuru nahi hui — dobara dabayein'); return}}
+    const S = VN = {rec, chunks:[], t0:Date.now(), conv, cancel:false};
+    rec.ondataavailable = e => {if (e.data && e.data.size) S.chunks.push(e.data)};
+    rec.onstop = () => vnDone(S);
+    rec.onerror = () => {S.cancel = true; toast('Recording ruk gayi — dobara try karein'); try {rec.stop()} catch (e){vnDone(S)}};
+    try {rec.start(300)} catch (e){VN = null; toast('Recording shuru nahi hui — dobara dabayein'); return}
+    try {const ac = kACtx(); if (ac){S.an = ac.createAnalyser(); S.an.fftSize = 512; S.src = ac.createMediaStreamSource(stream); S.src.connect(S.an); S.buf = new Float32Array(S.an.fftSize)}} catch (e){}
+    const f = $('#chForm'); if (f) f.classList.add('recing'); const rt = $('#chRt'); if (rt) rt.textContent = '0:00';
+    S.iv = setInterval(() => {const el = (Date.now() - S.t0) / 1000, t = $('#chRt'); if (t) t.textContent = vnFmt(el); if (el >= VN_MAX){toast('2 minute poore — bhej raha hoon'); vnStop(false)}}, 250);
+    const lv = () => {if (VN !== S) return; if (S.an){S.an.getFloatTimeDomainData(S.buf); let m = 0; for (const x of S.buf) if (Math.abs(x) > m) m = Math.abs(x); const l = $('#chLv'); if (l) l.style.transform = `scaleX(${Math.min(1, .06 + m * 2.4).toFixed(3)})`} requestAnimationFrame(lv)}; lv();
+    try {navigator.vibrate && navigator.vibrate(15)} catch (e){}
+  }).catch(e => {toast(micErrMsg(e)); if (!/NotFound|NotReadable|Abort|NoMediaDevices/.test((e && e.name) || '')) micPrompt(true)});
+}
+function vnStop(cancel){const S = VN; if (!S) return; S.cancel = !!cancel; try {if (S.rec.state !== 'inactive') S.rec.stop(); else vnDone(S)} catch (e){vnDone(S)}}
+async function vnDone(S){
+  if (S.done) return; S.done = true;
+  clearInterval(S.iv); try {S.src && S.src.disconnect()} catch (e){}
+  if (VN === S) VN = null; relMic();
+  const f = $('#chForm'); if (f) f.classList.remove('recing');
+  S.dur = (Date.now() - S.t0) / 1000;
+  if (S.cancel) return;
+  if (S.dur < 0.8 || !S.chunks.length){toast('Recording bohat chhoti thi — mic dabayein, bolein, phir ➤ dabayein'); return}
+  vnSend(S);
+}
+async function toWav16(blob){
+  const raw = await blob.arrayBuffer(), C = window.AudioContext || window.webkitAudioContext, dc = new C();
+  let ab; try {ab = await new Promise((ok, no) => dc.decodeAudioData(raw, ok, no))} finally {try {dc.close()} catch (e){}}
+  const sr = 16000, len = Math.max(1, Math.floor(ab.duration * sr)), off = new OfflineAudioContext(1, len, sr), src = off.createBufferSource(); src.buffer = ab; src.connect(off.destination); src.start();
+  const out = (await off.startRendering()).getChannelData(0), dv = new DataView(new ArrayBuffer(44 + out.length * 2)), ws = (o, s) => {for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i))};
+  ws(0, 'RIFF'); dv.setUint32(4, 36 + out.length * 2, true); ws(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); ws(36, 'data'); dv.setUint32(40, out.length * 2, true);
+  for (let i = 0; i < out.length; i++) dv.setInt16(44 + i * 2, Math.max(-1, Math.min(1, out[i])) * 32767, true);
+  return new Blob([dv.buffer], {type:'audio/wav'});
+}
+async function vnSend(S){
+  const box = $('#chMsgs'), tmp = document.createElement('div'); tmp.className = 'bub me vn-tmp'; tmp.innerHTML = '🎤 Voice bhej raha hoon…';
+  if (box && chConv === S.conv){const em = box.querySelector('.ch-empty'); if (em) em.remove(); box.appendChild(tmp); box.scrollTop = box.scrollHeight}
+  try {
+    if (!S.blob){
+      let type = ((S.rec.mimeType || VN_MT || (S.chunks[0] && S.chunks[0].type) || '').split(';')[0]) || 'audio/mp4';
+      let blob = new Blob(S.chunks, {type});
+      if (!/mp4|aac|m4a|mpeg/.test(type)){blob = await toWav16(blob); type = 'audio/wav'}
+      S.blob = blob; S.type = type;
+    }
+    const ext = S.type === 'audio/wav' ? 'wav' : /mpeg/.test(S.type) ? 'mp3' : 'm4a';
+    if (!S.path) S.path = S.conv.replace(/:/g, '_') + '/' + meId() + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + '.' + ext;
+    if (!S.up){const up = await sb.storage.from('chat-voice').upload(S.path, S.blob, {contentType:S.type, upsert:false}); if (up.error && !/exists|Duplicate/i.test(up.error.message || '')) throw up.error; S.up = 1}
+    const r = await sb.from('chat_messages').insert({conv:S.conv, body:'🎤 Voice message (' + vnFmt(S.dur) + ')', kind:'voice', media:S.path, dur:Math.round(S.dur * 10) / 10}).select('id').single();
+    if (r.error) throw r.error;
+    if (r.data && r.data.id && sb.functions) sb.functions.invoke('chat-push', {body:{id:r.data.id}}).catch(() => {});
+    setTimeout(() => rtSend('msg'), 300);
+    tmp.remove(); if (chConv === S.conv) chPull();
+  } catch (e){
+    tmp.classList.add('err'); tmp.innerHTML = `⚠️ Voice nahi gaya <small>(${esc((e && e.message) || 'internet')})</small> <button type="button" class="vn-retry">↻ Dobara bhejo</button>`;
+    tmp.querySelector('.vn-retry').onclick = () => {tmp.remove(); vnSend(S)};
+  }
+}
+/* chalana: signed link pehle se tayyar (iPhone par ▶ dabate hi chale, intezar ke baad play() block ho jata hai) */
+const VA = new Audio(), VU = new Map(); let VAel = null; VA.preload = 'auto';
+async function vnSign(){
+  const els = $$('#chMsgs .vn:not([data-u])'); if (!els.length) return;
+  const now = Date.now(), need = [...new Set(els.map(e => e.dataset.p).filter(p => !(VU.get(p) && VU.get(p).exp > now)))];
+  if (need.length){try {const r = await sb.storage.from('chat-voice').createSignedUrls(need, 6 * 3600); (r.data || []).forEach(x => {if (x && x.signedUrl) VU.set(x.path, {u:x.signedUrl, exp:now + 5.5 * 3600e3})})} catch (e){}}
+  els.forEach(e => {const v = VU.get(e.dataset.p); if (v) e.dataset.u = v.u});
+}
+function vnUi(el, on){if (!el) return; el.classList.toggle('on', on); const b = el.querySelector('.vn-pl'); if (b){b.innerHTML = on ? VPAUSE : VPLAY; b.setAttribute('aria-label', on ? 'Pause' : 'Play')}}
+function vnPlayStop(){try {VA.pause()} catch (e){} if (VAel){vnUi(VAel, false); VAel.classList.remove('ld')}}
+function vnPlay(el){
+  if (VAel === el && el.isConnected){if (!VA.paused){VA.pause(); return} if (VA.src){micOff(); VA.play().catch(() => {}); return}}
+  vnPlayStop();
+  const u = el.dataset.u || (VU.get(el.dataset.p) || {}).u;
+  if (!u){el.classList.add('ld'); vnSign().then(() => {el.classList.remove('ld'); if (el.dataset.u) toast('▶ dobara dabayein'); else toast('Voice load nahi hui — internet check karein')}); return}
+  VAel = el; micOff(); kStopAll(); el.classList.add('ld'); VA.src = u; VA.currentTime = 0;
+  VA.play().catch(err => {el.classList.remove('ld'); vnUi(el, false); toast(err && err.name === 'NotAllowedError' ? '▶ dobara dabayein' : 'Ye voice chal nahi saki — dobara try karein')});
+}
+const vnLen = () => isFinite(VA.duration) && VA.duration > 0 ? VA.duration : (VAel ? +VAel.dataset.d || 1 : 1);
+VA.addEventListener('playing', () => {if (VAel){VAel.classList.remove('ld'); vnUi(VAel, true)}});
+VA.addEventListener('pause', () => vnUi(VAel, false));
+VA.addEventListener('ended', () => {if (!VAel) return; vnUi(VAel, false); const i = VAel.querySelector('.vn-bar i'); if (i) i.style.width = '0'; const t = VAel.querySelector('.vn-t'); if (t) t.textContent = vnFmt(VAel.dataset.d)});
+VA.addEventListener('timeupdate', () => {if (!VAel) return; const L = vnLen(), i = VAel.querySelector('.vn-bar i'), t = VAel.querySelector('.vn-t'); if (i) i.style.width = Math.min(100, VA.currentTime / L * 100) + '%'; if (t) t.textContent = vnFmt(Math.max(0, L - VA.currentTime))});
+VA.addEventListener('error', () => {if (VAel){VAel.classList.remove('ld'); vnUi(VAel, false); toast('Ye voice chal nahi saki')}});
+document.addEventListener('click', e => {const b = e.target.closest('.vn-pl'); if (b){e.preventDefault(); vnPlay(b.closest('.vn'))}});
+document.addEventListener('visibilitychange', () => {if (document.hidden && VN) vnStop(true)});
+{const _p = chPull; chPull = async function(){await _p(); vnSign()}}
+{const _t = chThread; chThread = async function(conv, ro, keep){if (VN && VN.conv !== conv) vnStop(true); const r = _t(conv, ro, keep); vnBind(); return r}}
+
+/* ---------- 2) Notification panel — upar ghanti 🔔 (ghanti hilti nahi, sirf ginti) ---------- */
+let NT = [], ntSeen = 0, ntHi = 0, ntUser = null, ntRT = null, ntBusy = false;
+const NT_IC = {notice:'📢', feature:'✨', update:'🆕', info:'ℹ️'};
+const ntUnread = () => NT.filter(n => n.id > ntSeen).length;
+function ntBadge(){const n = me && !isGuest() ? ntUnread() : 0; $$('.nfb').forEach(b => {b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hide', !n)})}
+async function ntLoad(){
+  if (!me || isGuest() || ntBusy) return; ntBusy = true;
+  try {
+    const uid = meId();
+    const [r, s] = await Promise.all([sb.from('notifications').select('id,kind,icon,title,body,view,created_at').order('id', {ascending:false}).limit(60), sb.from('notif_seen').select('last_id').eq('user_id', uid).maybeSingle()]);
+    if (r.error || uid !== meId()) return;
+    const first = !ntLoad.done, old = new Set(NT.map(n => n.id)); ntLoad.done = 1; NT = r.data || [];
+    const srv = (s && s.data && +s.data.last_id) || 0; if (srv > ntSeen){ntSeen = srv; st.set('ntseen_' + uid, ntSeen)}
+    ntBadge(); if ($('#nfOv') && $('#nfOv').classList.contains('on')) ntDraw();
+    const fresh = NT.filter(n => n.id > ntSeen && (first || !old.has(n.id)));
+    if (first && fresh.length) setTimeout(() => {if (ntUnread()) toast('🔔 ' + ntUnread() + ' nayi notification — upar ghanti dabayein')}, 6500);
+    else if (!first && fresh.length) toast((fresh[0].icon || NT_IC[fresh[0].kind] || '🔔') + ' ' + fresh[0].title);
+  } catch (e){} finally {ntBusy = false}
+}
+function ntLive(){if (ntRT || !sb.channel || !me || isGuest()) return; try {ntRT = sb.channel('kk-ntf').on('postgres_changes', {event:'*', schema:'public', table:'notifications'}, () => setTimeout(ntLoad, 300)).subscribe()} catch (e){}}
+async function ntMark(){
+  const mx = NT.reduce((m, n) => Math.max(m, n.id), 0); if (!me || mx <= ntSeen) return;
+  ntSeen = mx; st.set('ntseen_' + meId(), mx); ntBadge();
+  try {await sb.from('notif_seen').upsert({user_id:meId(), last_id:mx, at:new Date().toISOString()}, {onConflict:'user_id'})} catch (e){}
+}
+const ntStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function ntPushRow(){
+  if (isIOS && !ntStandalone()) return `<div class="nf-push off">📲 <span><b>iPhone par phone notification ke liye</b><small>Safari mein <b>Share ⬆️ → Add to Home Screen</b> karein, phir Home Screen wali KK app kholein aur yahan se ON karein.</small></span></div>`;
+  if (!window.Notification || !('PushManager' in window)) return '';
+  if (Notification.permission === 'granted') return '';
+  if (Notification.permission === 'denied') return `<div class="nf-push off">🔕 <span><b>Phone notification band hain</b><small>Phone ki Settings → Notifications (ya browser ke 🔒 → Notifications) se "Allow" karein.</small></span></div>`;
+  return `<button class="nf-push" id="nfPush" type="button">📲 <span><b>Phone pe notification ON karein</b><small>Naya notice ya naya feature aate hi phone par khabar</small></span></button>`;
+}
+function ntDraw(){
+  const sh = $('#nfOv .nf-sh'); if (!sh) return;
+  sh.innerHTML = `<div class="sc-grab"></div><div class="sh-h"><div><div class="g">KORANGI KAMANI</div><h2>🔔 Notifications</h2></div><button class="ib" id="nfX" aria-label="Band">✕</button></div>${ntPushRow()}
+    <div class="nf-list">${NT.length ? NT.map(n => `<div class="nf-it${n.id > ntHi ? ' new' : ''}${n.kind === 'feature' ? ' feat' : ''}"><span class="nf-ic">${esc(n.icon || NT_IC[n.kind] || '🔔')}</span><div class="nf-tx"><div class="nf-top"><b>${esc(n.title)}</b>${n.kind === 'feature' ? '<em>NAYA FEATURE</em>' : ''}</div>${n.body ? `<p>${esc(n.body)}</p>` : ''}<small>${esc(ago(n.created_at))}${n.view ? ` · <button type="button" class="nf-go" data-go2="${esc(n.view)}">${n.view === 'ai' ? 'KK AI kholo' : n.view === 'ntf' ? 'Theek hai' : 'Kholo'} →</button>` : ''}</small></div></div>`).join('') : '<div class="nf-empty">🔔<br>Abhi koi notification nahi.<br><small>Naya notice ya naya feature aayega to yahan dikhega.</small></div>'}</div>`;
+  $('#nfX').onclick = ntClose;
+  if ($('#nfPush')) $('#nfPush').onclick = async () => {await pushOn(true); setTimeout(ntDraw, 600)};
+}
+function ntOpen(){
+  if (!me || isGuest()) return; try {drawer(false)} catch (e){}
+  let ov = $('#nfOv'); if (!ov){document.body.insertAdjacentHTML('beforeend', '<div class="sc-ov nf-ov" id="nfOv"><div class="sc-sh nf-sh"></div></div>'); ov = $('#nfOv'); ov.onclick = e => {if (e.target === ov) ntClose()}}
+  ntHi = ntSeen; ntDraw(); ov.classList.add('on');
+  ntLoad().then(() => {ntDraw(); setTimeout(ntMark, 600)});
+}
+function ntClose(){const ov = $('#nfOv'); if (ov) ov.classList.remove('on'); ntHi = ntSeen}
+function ntGo(v){if (v === 'ntf') return; if (v === 'ai') return kOpen(false); view(v)}
+document.addEventListener('click', e => {const b = e.target.closest('[data-go2]'); if (!b) return; ntClose(); ntGo(b.dataset.go2)});
+addEventListener('keydown', e => {if (e.key === 'Escape') ntClose()});
+$('#ntfBtn').onclick = ntOpen; if ($('#drNtfP')) $('#drNtfP').onclick = ntOpen;
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {if (e.data && e.data.ntf){const go = () => me ? ntOpen() : setTimeout(go, 800); go()}});
+{const q = new URLSearchParams(location.search); if (q.get('ntf')){history.replaceState(null, '', location.pathname); const go = () => me ? setTimeout(ntOpen, 600) : setTimeout(go, 800); go()}}
+/* login / logout / user badalne par panel dobara */
+setInterval(() => {
+  const id = me && !isGuest() ? meId() : null; if (id === ntUser) return;
+  ntUser = id; NT = []; ntLoad.done = 0; ntAuto.done = 0; try {if (ntRT){sb.removeChannel(ntRT); ntRT = null}} catch (e){}
+  ntSeen = id ? st.get('ntseen_' + id, 0) : 0; ntBadge();
+  if (id){ntLoad(); ntLive(); setTimeout(ntAuto, 3000)}
+}, 1500);
+setInterval(() => {if (me && !document.hidden) ntLoad()}, 120000);
+document.addEventListener('visibilitychange', () => {if (!document.hidden && me) ntLoad()});
+
+/* ---------- 3) Har naye feature ka elaan ----------
+   Naya feature daalo to bas yahan ek line add karo (key nayi ho). Admin ke app kholte hi ye khud
+   notification panel mein chala jata hai aur sab ke phone par ek push notification jata hai. */
+const KK_FEATS = [
+  {key:'v49-voice', icon:'🎤', title:'Chat mein Voice Message', body:'Ab likhne ki zaroorat nahi — chat mein mic 🎤 dabayein, bolein aur ➤ dabakar bhej dein (✕ se cancel). iPhone, Android aur PC sab par chalta hai.', view:'c'},
+  {key:'v49-panel', icon:'🔔', title:'Notification panel aa gaya', body:'Upar ghanti 🔔 dabayein — har zaroori notice, naya feature aur update yahan milega. Phone pe notification ON kar lein taake koi khabar miss na ho.', view:'ntf'},
+  {key:'v49-iphone-mic', icon:'🎙️', title:'iPhone par KK AI mic theek ho gaya', body:'iPhone par KK AI se bol kar poochna ab theek chalta hai. Pehli dafa mic dabane par "Allow" karein — awaaz seedha AI tak jayegi.', view:'ai'}
+];
+async function ntAuto(){
+  if (!me || me.role !== 'admin' || ntAuto.done) return; ntAuto.done = 1;
+  try {
+    const ex = await sb.from('notifications').select('key').in('key', KK_FEATS.map(f => f.key)); if (ex.error) return;
+    const have = new Set((ex.data || []).map(x => x.key)), add = KK_FEATS.filter(f => !have.has(f.key)).reverse().map(f => ({...f, kind:'feature'}));
+    if (add.length){const r = await sb.from('notifications').insert(add); if (r.error && !/duplicate/i.test(r.error.message || '')) return}
+    const pend = await sb.from('notifications').select('id').eq('pushed', false).order('id');
+    const ids = (pend.data || []).map(x => x.id);
+    if (ids.length && sb.functions) await sb.functions.invoke('kk-notify', {body:{ids}});
+    ntLoad();
+  } catch (e){}
+}
+async function ntSend(n, push){
+  const r = await sb.from('notifications').insert({kind:n.kind || 'notice', icon:n.icon || null, title:String(n.title).slice(0, 120), body:n.body || null, view:n.view || null, pushed:!push}).select('id').single();
+  if (r.error) throw r.error;
+  let res = {};
+  if (push && sb.functions){const p = await sb.functions.invoke('kk-notify', {body:{ids:[r.data.id]}}); if (p.error) throw new Error('Panel mein aa gaya, lekin push nahi gaya: ' + p.error.message); res = p.data || {}}
+  ntLoad(); return res;
+}
+/* admin: notification bhejo + list */
+async function ntAdm(){
+  const tb = $('#nfAdm'); if (!tb) return;
+  const r = await sb.from('notifications').select('id,kind,icon,title,created_at,pushed').order('id', {ascending:false}).limit(40);
+  if (r.error){tb.innerHTML = `<tr><td class="note">Notification table abhi nahi bana (${esc(r.error.message)})</td></tr>`; return}
+  const d = r.data || [];
+  tb.innerHTML = d.length ? '<tr><th></th><th>Heading</th><th>Kab</th><th></th></tr>' + d.map(n => `<tr><td>${esc(n.icon || NT_IC[n.kind] || '🔔')}</td><td>${esc(n.title)}${n.kind === 'feature' ? ' <small class="note">(feature)</small>' : ''}</td><td style="white-space:nowrap">${esc(ago(n.created_at))}</td><td><button class="mini" data-nd="${n.id}" type="button">Delete</button></td></tr>`).join('') : '<tr><td class="note">Abhi koi notification nahi bheja.</td></tr>';
+}
+if ($('#nfAdm')) $('#nfAdm').onclick = async e => {const b = e.target.closest('[data-nd]'); if (!b) return; if (b.dataset.c !== '1'){b.dataset.c = '1'; b.textContent = 'Pakka?'; return} const r = await sb.from('notifications').delete().eq('id', +b.dataset.nd); toast(r.error ? r.error.message : 'Delete ho gaya'); ntAdm(); ntLoad()};
+if ($('#nfSend')) $('#nfSend').onclick = async () => {
+  const title = $('#nfTitle').value.trim(), body = $('#nfBody').value.trim(), m = $('#nfMsg');
+  if (!title){m.innerHTML = '<span class="bad">Pehle heading likhein</span>'; $('#nfTitle').focus(); return}
+  const b = $('#nfSend'); b.disabled = true; m.textContent = 'Bhej raha hoon…';
+  try {const res = await ntSend({kind:$('#nfKind').value, icon:$('#nfIc').value, title, body, view:$('#nfView').value}, $('#nfPushCk').checked);
+    m.innerHTML = `<span class="ok">✓ Panel mein aa gaya${$('#nfPushCk').checked ? ` · 📲 ${res.sent != null ? res.sent + ' phones par push gaya' : 'push chala gaya'}` : ''}</span>`; $('#nfTitle').value = ''; $('#nfBody').value = ''; ntAdm()}
+  catch (e){m.innerHTML = `<span class="bad">${esc(e.message)}</span>`; ntAdm()}
+  b.disabled = false;
+};
+{const _a = admin; admin = function(){_a(); ntAdm().catch(() => {})}}
 }

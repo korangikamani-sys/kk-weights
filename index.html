@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="KK 2.0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=48">
+<link rel="stylesheet" href="style.css?v=49">
 </head>
 <body>
 
@@ -45,6 +45,7 @@
     <button class="ib" id="menuBtn" aria-label="Menu"><i data-ic="menu"></i></button>
     <div class="brand"><span class="lgo" id="topMark"><img class="lk" src="logo-black.png" alt="Korangi Kamani"><img class="lw" src="logo-white.png" alt="Korangi Kamani"></span><small class="tx" data-t="tag"></small></div>
     <div class="act">
+      <button class="ib" id="ntfBtn" type="button" aria-label="Notifications" title="Notifications"><i data-ic="bell"></i><b class="nfb hide">0</b></button>
       <button class="ib" id="chatBtn" data-v="c" aria-label="Chat"><i data-ic="chat"></i><b class="chb hide">0</b></button>
       <button class="ib" id="theme" aria-label="Day / Night"></button>
       <button class="avatar" id="avBtn" aria-label="Menu"><span id="avL"></span></button>
@@ -247,8 +248,24 @@
           <div><label>Rang</label><select id="nTone"><option value="red">Laal (zaroori)</option><option value="dark">Kaala</option><option value="green">Hara (khushkhabri)</option><option value="blue">Neela (info)</option></select></div>
         </div>
         <div class="ntc-prev" id="nPrev"></div>
+        <label class="nf-ck"><input type="checkbox" id="nPush" checked> 🔔 Notification panel mein bhi daalo + sab ke phone par push</label>
         <div class="pbtns" style="margin-top:12px"><button class="btn ghost" id="nOff">Notice band karo</button><button class="btn" id="nSave">Notice chalao</button></div>
         <div class="note" id="nMsg"></div>
+      </div>
+      <div class="card wide">
+        <h3>9. 🔔 Notifications (ghanti panel)</h3>
+        <p class="hint">Yahan se bheja gaya message sab staff ki app mein upar <b>ghanti 🔔</b> ke panel mein aata hai — aur chahein to sab ke phone par push notification bhi. Naye features ka elaan app khud kar deti hai.</p>
+        <div class="f">
+          <div><label>Icon</label><select id="nfIc"><option>📢</option><option>✨</option><option>🆕</option><option>🎉</option><option>⚠️</option><option>📦</option><option>🚚</option><option>💰</option><option>🕌</option><option>🔔</option></select></div>
+          <div><label>Qisam</label><select id="nfKind"><option value="notice">Notice / elaan</option><option value="feature">Naya feature</option><option value="update">Update</option><option value="info">Maloomat</option></select></div>
+        </div>
+        <div style="margin-top:12px"><label>Heading</label><input id="nfTitle" maxlength="120" placeholder="Kal Sunday chhutti hai"></div>
+        <div style="margin-top:12px"><label>Message (optional)</label><textarea id="nfBody" rows="3" maxlength="600" placeholder="Tafseel likhein…"></textarea></div>
+        <div style="margin-top:12px"><label>Dabane par kya khule</label><select id="nfView"><option value="">Kuch nahi</option><option value="c">Chat</option><option value="w">Weight list</option><option value="r">Running items</option><option value="l">Loose maal</option><option value="sc">Supply chain</option><option value="v">KK TV</option><option value="ai">KK AI</option></select></div>
+        <label class="nf-ck"><input type="checkbox" id="nfPushCk" checked> 📲 Sab ke phone par push notification bhi bhejo</label>
+        <div class="pbtns" style="margin-top:12px"><button class="btn" id="nfSend" type="button">🔔 Bhejo</button></div>
+        <div class="note" id="nfMsg"></div>
+        <div class="scroll"><table class="tbl" id="nfAdm"></table></div>
       </div>
       <div class="card wide" id="azCard">
         <h3>8. 🔊 AI awaaz — Pakistani mardana (Azure "Asad")</h3>
@@ -294,6 +311,7 @@
       <button class="dr-it" data-v="s3"><i data-ic="building"></i><span class="tx" data-t="s3"></span></button>
       <div class="dr-sec"><span class="tx" data-t="sg_m"></span></div>
       <button class="dr-it" id="drAI"><i data-ic="mic"></i><span class="tx">KK AI ✦ (poochein)</span></button>
+      <button class="dr-it" id="drNtfP"><i data-ic="bell"></i><span class="tx">🔔 Notification panel</span><b class="nfb dr-chb hide">0</b></button>
       <button class="dr-it ntf-on" id="drNtf"><i data-ic="bell"></i><span class="tx">🔔 Notifications ON karein</span></button>
       <button class="dr-it" data-v="c"><i data-ic="chat"></i><span class="tx" data-t="chat"></span><b class="chb dr-chb hide">0</b></button>
       <button class="dr-it" data-v="v"><i data-ic="tv"></i><span class="tx" data-t="t5"></span></button>
@@ -324,9 +342,9 @@ var b=document.createElement('div');b.style.cssText='position:fixed;left:16px;ri
 b.innerHTML='App khulne mein masla aa raha hai.<br><small style="opacity:.7;word-break:break-word">'+(errs.slice(0,3).join(' | ').replace(/</g,'&lt;')||'koi error nahi')+'</small><br><button style="margin-top:10px;background:#d4161c;color:#fff;border:0;border-radius:12px;padding:12px 22px;font-weight:700;font-size:15px" onclick="window.kkClean()">↻ Dobara kholo</button>';
 document.body.appendChild(b)},12000)})();
 </script>
-<script src="config.js?v=48"></script>
-<script src="kkparse.js?v=48"></script>
+<script src="config.js?v=49"></script>
+<script src="kkparse.js?v=49"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="app.js?v=48"></script>
+<script src="app.js?v=49"></script>
 </body>
 </html>
