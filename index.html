@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="KK 2.0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=50">
+<link rel="stylesheet" href="style.css?v=51">
 </head>
 <body>
 
@@ -163,6 +163,19 @@
 
   <section class="view" id="v-a">
     <div class="adm">
+      <div class="card wide" id="actCard">
+        <h3>👁️ Staff activity</h3>
+        <p class="hint">Kis staff ne kya kiya — kis kamani ka weight dekha, kya search kiya, KK AI se kya poocha, calculator aur print. Ye sirf aap (admin) ko dikhta hai, aur nayi activity aap ki ghanti 🔔 mein "Staff activity" ke andar aati hai (phone push nahi).</p>
+        <div class="act-per" id="actPer"><button type="button" data-p="1" class="on">Aaj</button><button type="button" data-p="7">7 din</button><button type="button" data-p="30">30 din</button></div>
+        <div id="actSum"></div>
+        <button class="btn ghost full" id="actOpen" type="button" style="margin-top:12px">👁️ Poori list (ghanti mein) dekho</button>
+      </div>
+      <div class="card wide" id="patCard">
+        <h3>🔐 Admin pattern lock</h3>
+        <p class="hint">Admin login karte waqt (password ke baad) aur Settings kholne par ye pattern lagana hoga. 5 dafa ghalat pattern par 5 minute ka lock lag jata hai.</p>
+        <div class="note" id="patStat" style="margin-top:0">…</div>
+        <div class="pbtns" style="margin-top:12px"><button class="btn ghost hide" id="patDel" type="button">Pattern hatao</button><button class="btn" id="patSet" type="button">🔐 Pattern banao</button></div>
+      </div>
       <div class="card wide">
         <h3>Active users</h3>
         <p class="hint">Kaun abhi app chala raha hai — green = pichle 3 minute mein active. Har 30 second mein khud update hota hai.</p>
@@ -342,9 +355,9 @@ var b=document.createElement('div');b.style.cssText='position:fixed;left:16px;ri
 b.innerHTML='App khulne mein masla aa raha hai.<br><small style="opacity:.7;word-break:break-word">'+(errs.slice(0,3).join(' | ').replace(/</g,'&lt;')||'koi error nahi')+'</small><br><button style="margin-top:10px;background:#d4161c;color:#fff;border:0;border-radius:12px;padding:12px 22px;font-weight:700;font-size:15px" onclick="window.kkClean()">↻ Dobara kholo</button>';
 document.body.appendChild(b)},12000)})();
 </script>
-<script src="config.js?v=50"></script>
-<script src="kkparse.js?v=50"></script>
+<script src="config.js?v=51"></script>
+<script src="kkparse.js?v=51"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="app.js?v=50"></script>
+<script src="app.js?v=51"></script>
 </body>
 </html>

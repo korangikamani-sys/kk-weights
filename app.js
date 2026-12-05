@@ -67,7 +67,7 @@ function lang(){
   loginText(); $('#rq').placeholder = t('rq'); $('#lq').placeholder = t('lq'); chips(); list(); rlist(); llist(); drawRows(); patta(); flat(); if (cur) openSheet(cur);
 }
 async function view(v){if (hiddenV(v)) v = 'w'; if (v === 'a' && !(me && me.role === 'admin')) v = 'w';
-  if (v === 'a' && Date.now() - adminUnlock > 20 * 60 * 1000 && !(await gate())) return;
+  if (v === 'a' && Date.now() - adminUnlock > 20 * 60 * 1000 && !(await adminGate())) return;
   if (v === 'o' && !(await oemOpen())) return;
   if (v !== 'v') tvStop();
   st.set('view', v); $('#app').dataset.view = v; $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v)); $$('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === v)); $('#bMore').classList.toggle('on', !['h', 'w', 'r', 'l'].includes(v)); if (v === 'h' && window.KK_home) KK_home(); tind(); bnind(); drawer(false); if (scrollY > 120) scrollTo({top:0, behavior:'smooth'});
@@ -117,10 +117,13 @@ $('#lgForm').onsubmit = async e => {
     if (loginRole === 'admin'){
       const pr = await sb.from('profiles').select('role,active').eq('id', r.data.session.user.id).single();
       if (!pr.data || pr.data.role !== 'admin'){await sb.auth.signOut(); throw new Error(t('notadmin'))}
+      /* v51: admin login par pattern lock (pehle set ho chuka ho to) */
+      if (await patStatus(true)){const okP = await patCheck('login'); if (!okP){await sb.auth.signOut(); throw new Error('Pattern nahi laga — admin login band kar diya')}}
       adminUnlock = Date.now();
     }
     $('#lgPass').value = '';
     await enter(true, loginRole === 'admin');
+    if (loginRole === 'admin' && !PAT_SET) setTimeout(() => patOffer(true), 900);
   } catch (err){$('#lgErr').textContent = err.message || String(err)}
   $('#lgBtn').disabled = false; try {loginText()} catch (x){$('#lgBtn').textContent = 'Login'}
 };
@@ -514,6 +517,7 @@ async function kAsk(payload, shown){
     if (error || !data || data.error) throw new Error((data && data.error) || (error && error.message) || 'AI error');
     if (!shown && data.transcript) ph.insertAdjacentHTML('beforebegin', `<div class="kb u">🎙️ ${esc(data.transcript)}</div>`);
     AIH.push({role:'user', text:data.transcript || shown || ''}, {role:'ai', text:data.answer}); AIH = AIH.slice(-6);
+    trk('ai', data.transcript || shown || '', (data.items || []).slice(0, 3).map(p => p.name + ' = ' + fmt(p.weight, 1) + ' kg').join(' · ') || String(data.answer || '').slice(0, 140));
     ph.innerHTML = `<b class="kn">KK ASSISTANT <button type="button" class="ksay" aria-label="Suno">🔊</button></b>${esc(data.answer).replace(/\n/g, '<br>')}`; ph.querySelector('.ksay').onclick = e => {e.stopPropagation(); const m = kMute; kMute = false; kSpeak(data.speak || data.answer); kMute = m};
     (data.items || []).forEach(p => kAdd(`<div class="kcard" data-vk="${esc(p.key)}" data-q="${p.qty || 0}"><div class="kc1"><small>${esc(p.grp || '')}</small><div>${esc(p.name)}</div></div><div class="kc2"><b>${fmt(p.weight, p.kind === 'l' ? 2 : 1)}</b> kg${p.qty ? `<small>${p.qty} × = ${fmt(p.weight * p.qty, 1)} kg</small>` : ''}</div></div>`));
     kpm.scrollTo({top:kpm.scrollHeight, behavior:'smooth'}); $('#kst').textContent = '';
@@ -1926,7 +1930,7 @@ if ($('#azTest')) $('#azTest').onclick = () => {kTTSoff = 0; kTTSc.clear(); kSpe
     [/Production reports/i, '📊', 'Production reports upload', 'excel report upload production data daily', 6],
     [/Opening ads/i, '🖼️', 'Opening ads + logo', 'ad ads tasveer video logo splash', 7],
     [/OEM list/i, '🔒', 'OEM list', 'oem customer part number isuzu', 8],
-    [/Facebook videos/i, '📺', 'KK TV videos', 'facebook video reel tv', 9],
+    [/KK TV|Facebook videos/i, '📺', 'KK TV videos', 'facebook video reel tv', 9],
     [/Social links/i, '🌐', 'Social links', 'facebook instagram youtube tiktok whatsapp website link', 10],
     [/Active users/i, '🟢', 'Active users', 'online active kaun chala raha', 11],
     [/Guest login/i, '👤', 'Guest login', 'guest mehman login naam on off band chalu', 11.5],
@@ -2291,4 +2295,287 @@ if ($('#nfSend')) $('#nfSend').onclick = async () => {
   b.disabled = false;
 };
 {const _a = admin; admin = function(){_a(); ntAdm().catch(() => {})}}
+
+/* ================= v51: staff activity (sirf admin dekhe) · admin pattern lock · naya Settings ================= */
+
+/* ---------- 1) Staff ne kya kiya — log (admin ka apna kaam log nahi hota) ---------- */
+const TRK_SEEN = new Map();
+function trk(action, item, detail, key){
+  try {
+    if (!me || me.role === 'admin') return;
+    item = String(item || '').replace(/\s+/g, ' ').trim().slice(0, 160); if (!item) return;
+    const k = action + '|' + String(key || item).toLowerCase(), now = Date.now();
+    if (TRK_SEEN.get(k) > now - 5 * 60 * 1000) return; TRK_SEEN.set(k, now);   // 5 minute mein wahi cheez dobara = ek hi dafa
+    sb.from('activity_log').insert({action, item, item_key:key || null, detail:detail ? String(detail).slice(0, 300) : null, uname:me.full_name || me.username || '', device:devName()}).then(() => {}, () => {});
+  } catch (e){}
+}
+{const _o = openSheet; openSheet = function(p){const r = _o.apply(this, arguments); try {if (p && p.name) trk('weight', p.name, `${fmt(p.weight, p.u ? 2 : 1)} kg · ${p.u ? '1 patti' : '1 kamani'}${p.grp ? ' · ' + p.grp : ''}`, p.key)} catch (e){} return r}}
+[['#q', 'Weight list'], ['#rq', 'Running items'], ['#lq', 'Loose maal'], ['#hpQ', 'Home']].forEach(([s, where]) => {const el = $(s); if (!el) return; let tm; el.addEventListener('input', () => {clearTimeout(tm); tm = setTimeout(() => {const v = el.value.trim(); if (v.length >= 2) trk('search', v, where)}, 2500)})});
+{let ct; const calcLog = k => {clearTimeout(ct); ct = setTimeout(() => {const box = $(k === 'p' ? '#pres' : '#fres'); if (!box) return; const v = ((box.querySelector('.v') || {}).textContent || '').trim(), sz = ((box.querySelector('div[style]') || {}).textContent || '').trim(); if (!parseFloat(v)) return; trk('calc', (k === 'p' ? 'Patti calculator: ' : 'Flat bar: ') + sz, 'Jawab: ' + v.replace(/kg$/, ' kg'))}, 4000)};
+  document.addEventListener('input', e => {if (e.target.closest('#v-p')) calcLog('p'); else if (e.target.closest('#v-f')) calcLog('f')});
+  document.addEventListener('click', e => {if (e.target.closest('#v-p .chip,#v-p button')) calcLog('p'); else if (e.target.closest('#v-f .chip,#v-f button')) calcLog('f')})}
+{const _pp = printPL; printPL = function(){try {trk('print', PL.length + ' items ki weight list', 'Kul ' + fmt(plTotal()) + ' kg · ' + PL.slice(0, 3).map(x => x.name).join(', '))} catch (e){} return _pp.apply(this, arguments)}}
+{const _oo = oemOpen; oemOpen = async function(){const ok = await _oo.apply(this, arguments); if (ok) trk('oem', 'OEM list kholi'); return ok}}
+setInterval(() => {if (!me || me.role === 'admin') return; const k = 'kktrk_open_' + meId(); try {if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, 1)} catch (e){return} trk('open', 'App khola', isGuest() ? 'Guest login' : '')}, 3000);
+
+/* ---------- 2) Admin ki ghanti: "Staff activity" (sirf admin ke panel mein, phone push nahi) ---------- */
+let ACT = [], actSeen = 0, actHi = 0, actRT = null, actBusy = false, actF = 'all', actU = '', ntTab = 'ntf', actUser = null, actToastAt = 0;
+const ACT_IC = {open:'📱', weight:'⚖️', search:'🔍', ai:'🤖', calc:'🧮', print:'🖨️', oem:'🔒'};
+const ACT_TX = {open:'ne app khola', weight:'ne weight dekha', search:'ne search kiya', ai:'ne KK AI se poocha', calc:'ne calculator chalaya', print:'ne weight list print ki', oem:'ne OEM list kholi'};
+const ACT_F = [['all', 'Sab'], ['weight', '⚖️ Weight'], ['search', '🔍 Search'], ['ai', '🤖 KK AI'], ['calc', '🧮 Calculator'], ['print', '🖨️ Print'], ['open', '📱 App khola']];
+const isAdm = () => !!(me && me.role === 'admin' && !isGuest());
+const actUnread = () => isAdm() ? ACT.filter(a => a.id > actSeen).length : 0;
+ntBadge = function(){const n = me && !isGuest() ? ntUnread() + actUnread() : 0; $$('.nfb').forEach(b => {b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hide', !n)})};
+async function actLoad(){
+  if (!isAdm() || actBusy) return; actBusy = true;
+  try {
+    const uid = meId();
+    const [r, s] = await Promise.all([sb.from('activity_log').select('id,user_id,uname,action,item,detail,device,at').order('id', {ascending:false}).limit(250), sb.from('notif_seen').select('act_last_id').eq('user_id', uid).maybeSingle()]);
+    if (r.error || uid !== meId()) return;
+    ACT = r.data || []; const sv = (s && s.data && +s.data.act_last_id) || 0; if (sv > actSeen){actSeen = sv; st.set('actseen_' + uid, sv)}
+    ntBadge(); if (ntTab === 'act' && $('#nfOv') && $('#nfOv').classList.contains('on')) ntDraw();
+  } catch (e){} finally {actBusy = false}
+}
+function actLive(){
+  if (actRT || !sb.channel || !isAdm()) return;
+  try {actRT = sb.channel('kk-act').on('postgres_changes', {event:'INSERT', schema:'public', table:'activity_log'}, ({new:a}) => {
+    if (!a || !isAdm() || ACT.some(x => x.id === a.id)) return; ACT.unshift(a); ACT = ACT.slice(0, 300); ntBadge();
+    const open = $('#nfOv') && $('#nfOv').classList.contains('on');
+    if (open && ntTab === 'act') ntDraw();
+    else if (!document.hidden && Date.now() - actToastAt > 20000){actToastAt = Date.now(); toast('👁️ ' + (a.uname || 'Staff') + ' ' + (ACT_TX[a.action] || '') + (a.item && a.action !== 'open' ? ': ' + a.item : ''))}
+  }).subscribe()} catch (e){}
+}
+async function actMark(){
+  const mx = ACT.reduce((m, a) => Math.max(m, a.id), 0); if (!isAdm() || mx <= actSeen) return;
+  actSeen = mx; st.set('actseen_' + meId(), mx); ntBadge();
+  try {await sb.from('notif_seen').upsert({user_id:meId(), act_last_id:mx}, {onConflict:'user_id'})} catch (e){}
+}
+function actRows(list, hi){
+  if (!list.length) return '<div class="nf-empty">👁️<br>Abhi koi activity nahi.<br><small>Staff jab weight dekhenge, search karenge ya KK AI se poochenge — yahan dikhega.</small></div>';
+  let day = '';
+  return list.map(a => {const d = dayLbl(a.at), h = d !== day ? `<div class="act-day">${esc(d)}</div>` : ''; day = d;
+    return h + `<div class="act-it${a.id > hi ? ' new' : ''}"><span class="act-av">${esc(((a.uname || '?').trim()[0] || '?').toUpperCase())}</span><div class="act-tx"><p><b>${esc(a.uname || 'Staff')}</b> ${esc(ACT_TX[a.action] || a.action)}${a.item && a.action !== 'open' ? `: <span class="act-item">${esc(a.item)}</span>` : ''}</p>${a.detail ? `<small class="act-d">${ACT_IC[a.action] || '•'} ${esc(a.detail)}</small>` : ''}<small class="act-t">${esc(hm(a.at))} · ${esc(ago(a.at))}${a.device ? ' · ' + esc(a.device) : ''}</small></div></div>`}).join('');
+}
+/* panel: admin ko do tab — Notifications | Staff activity */
+const _ntDrawV49 = ntDraw;
+ntDraw = function(){
+  if (!isAdm()){ntTab = 'ntf'; return _ntDrawV49()}
+  _ntDrawV49();
+  const sh = $('#nfOv .nf-sh'); if (!sh) return;
+  const nU = NT.filter(n => n.id > ntHi).length, aU = ACT.filter(a => a.id > actHi).length;
+  sh.querySelector('.sh-h').insertAdjacentHTML('afterend', `<div class="nf-tabs" role="tablist"><button type="button" data-nt="ntf" class="${ntTab === 'ntf' ? 'on' : ''}">🔔 Notifications${nU ? ` <b>${nU}</b>` : ''}</button><button type="button" data-nt="act" class="${ntTab === 'act' ? 'on' : ''}">👁️ Staff activity${aU ? ` <b>${aU}</b>` : ''}</button></div>`);
+  if (ntTab === 'act'){
+    const push = sh.querySelector('.nf-push'); if (push) push.remove();
+    const names = [...new Set(ACT.map(a => a.uname).filter(Boolean))].sort();
+    const list = ACT.filter(a => (actF === 'all' || a.action === actF) && (!actU || a.uname === actU));
+    sh.querySelector('.nf-list').outerHTML = `<div class="act-fl"><div class="act-chips">${ACT_F.map(([k, l]) => `<button type="button" data-af="${k}" class="${actF === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <select id="actUsel" aria-label="Staff"><option value="">👥 Sab staff</option>${names.map(n => `<option${n === actU ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div><div class="nf-list act-list">${actRows(list, actHi)}</div>`;
+    const us = $('#actUsel'); if (us) us.onchange = () => {actU = us.value; ntDraw()};
+  }
+  sh.querySelectorAll('[data-nt]').forEach(b => b.onclick = () => {ntTab = b.dataset.nt; ntDraw(); if (ntTab === 'act') setTimeout(actMark, 600); else setTimeout(ntMark, 600)});
+  sh.querySelectorAll('[data-af]').forEach(b => b.onclick = () => {actF = b.dataset.af; ntDraw()});
+};
+{const _no = ntOpen; ntOpen = function(){if (isAdm()){actHi = actSeen; if (actUnread() && !ntUnread()) ntTab = 'act'; actLoad().then(() => {if (ntTab === 'act') setTimeout(actMark, 600)})} return _no.apply(this, arguments)}}
+{const _nc = ntClose; ntClose = function(){actHi = actSeen; return _nc.apply(this, arguments)}}
+// ntOpen ki purani mark sirf notifications ki hai; activity tab khula ho to woh nahi chhedta
+setInterval(() => {
+  const id = isAdm() ? meId() : null; if (id === actUser) return;
+  actUser = id; ACT = []; PAT_SET = null; try {if (actRT){sb.removeChannel(actRT); actRT = null}} catch (e){}
+  actSeen = id ? st.get('actseen_' + id, 0) : 0; ntBadge();
+  if (id){actLoad(); actLive()}
+}, 1500);
+setInterval(() => {if (isAdm() && !document.hidden) actLoad()}, 90000);
+
+/* settings card: staff ki report (aaj / 7 din / 30 din) */
+let actPer = 1;
+async function actReport(){
+  const box = $('#actSum'); if (!box || !isAdm()) return;
+  const since = new Date(); since.setHours(0, 0, 0, 0); since.setDate(since.getDate() - (actPer - 1));
+  box.innerHTML = '<div class="note">Load ho raha hai…</div>';
+  const r = await sb.from('activity_log').select('user_id,uname,action,item,at').gte('at', since.toISOString()).order('at', {ascending:false}).limit(3000);
+  if (r.error){box.innerHTML = `<div class="note bad">${esc(r.error.message)}</div>`; return}
+  const by = new Map(); (r.data || []).forEach(a => {const k = a.uname || 'Staff'; if (!by.has(k)) by.set(k, {n:k, t:0, weight:0, search:0, ai:0, calc:0, print:0, last:a.at, items:new Map()}); const u = by.get(k); u.t++; if (u[a.action] != null) u[a.action]++; if (a.action === 'weight' && a.item) u.items.set(a.item, (u.items.get(a.item) || 0) + 1)});
+  const rows = [...by.values()].sort((a, b) => b.t - a.t);
+  box.innerHTML = rows.length ? `<div class="act-cards">${rows.map(u => {const top = [...u.items.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+    return `<div class="act-card"><div class="act-ch"><span class="act-av">${esc((u.n.trim()[0] || '?').toUpperCase())}</span><div><b>${esc(u.n)}</b><small>Akhri baar: ${esc(ago(u.last))}</small></div><button type="button" class="mini" data-au="${esc(u.n)}">Sab dekho →</button></div>
+      <div class="act-nums"><span><b>${u.weight}</b>⚖️ Weight</span><span><b>${u.search}</b>🔍 Search</span><span><b>${u.ai}</b>🤖 AI</span><span><b>${u.calc}</b>🧮 Calc</span><span><b>${u.print}</b>🖨️ Print</span></div>
+      ${top.length ? `<div class="act-top">Sab se zyada dekha: ${top.map(([n, c]) => `<em>${esc(n)}${c > 1 ? ' ×' + c : ''}</em>`).join('')}</div>` : ''}</div>`}).join('')}</div>` : '<div class="note">Is muddat mein staff ki koi activity nahi.</div>';
+  box.querySelectorAll('[data-au]').forEach(b => b.onclick = () => {actU = b.dataset.au; actF = 'all'; ntTab = 'act'; ntOpen()});
+}
+if ($('#actPer')) $('#actPer').onclick = e => {const b = e.target.closest('[data-p]'); if (!b) return; actPer = +b.dataset.p; $$('#actPer button').forEach(x => x.classList.toggle('on', x === b)); actReport()};
+if ($('#actOpen')) $('#actOpen').onclick = () => {actU = ''; actF = 'all'; ntTab = 'act'; ntOpen()};
+
+/* ---------- 3) Admin pattern lock ---------- */
+let PAT_SET = null;
+async function patStatus(force){
+  if (PAT_SET !== null && !force) return PAT_SET;
+  try {const r = await sb.rpc('admin_pattern_status'); PAT_SET = !r.error && r.data === true} catch (e){PAT_SET = false}
+  return PAT_SET;
+}
+/* 3x3 dots wala pad (bina hilne wali animation — sirf rang batata hai sahi / ghalat) */
+function patUI(o){
+  document.querySelectorAll('#patOv').forEach(x => x.remove());
+  const P9 = [...Array(9)].map((_, i) => ({n:i + 1, x:50 + (i % 3) * 100, y:50 + Math.floor(i / 3) * 100}));
+  document.body.insertAdjacentHTML('beforeend', `<div class="pat-ov" id="patOv" role="dialog" aria-modal="true"><div class="pat-card">
+    <img class="pat-logo" src="logo-white.png" alt="Korangi Kamani"><div class="pat-lock">🔐</div><h2 id="patT"></h2><p id="patS"></p>
+    <div class="pat-pad" id="patPad"><svg viewBox="0 0 300 300" aria-label="Pattern"><polyline id="patLine" points="" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>${P9.map(p => `<g class="pat-dot" data-n="${p.n}"><circle class="pat-ring" cx="${p.x}" cy="${p.y}" r="27"/><circle class="pat-core" cx="${p.x}" cy="${p.y}" r="9"/></g>`).join('')}</svg></div>
+    <div class="pat-msg" id="patM"></div><div class="pat-links">${(o.links || []).map(([id, l]) => `<button type="button" data-pl="${id}">${l}</button>`).join('')}</div></div></div>`);
+  const ov = $('#patOv'), svg = ov.querySelector('svg'), line = $('#patLine');
+  let seq = [], drawing = false, locked = false, tail = null;
+  const pt = e => {const r = svg.getBoundingClientRect(); return {x:(e.clientX - r.left) * 300 / r.width, y:(e.clientY - r.top) * 300 / r.height}};
+  const paint = () => {line.setAttribute('points', [...seq.map(n => P9[n - 1]), ...(tail ? [tail] : [])].map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ')); ov.querySelectorAll('.pat-dot').forEach(g => g.classList.toggle('on', seq.includes(+g.dataset.n)))};
+  const add = q => {const hit = P9.find(p => !seq.includes(p.n) && Math.hypot(p.x - q.x, p.y - q.y) < 36); if (!hit) return;
+    const last = seq[seq.length - 1]; if (last){const a = P9[last - 1], mx = (a.x + hit.x) / 2, my = (a.y + hit.y) / 2, mid = P9.find(p => p.x === mx && p.y === my); if (mid && !seq.includes(mid.n)) seq.push(mid.n)}
+    seq.push(hit.n); try {navigator.vibrate && navigator.vibrate(8)} catch (e){}};
+  const ctl = {
+    set(t, s){$('#patT').textContent = t; $('#patS').textContent = s || ''},
+    msg(m, k){const el = $('#patM'); el.textContent = m || ''; el.className = 'pat-msg' + (k ? ' ' + k : '')},
+    clear(){seq = []; tail = null; locked = false; ov.classList.remove('ok', 'bad'); paint()},
+    state(k, m){locked = true; ov.classList.remove('ok', 'bad'); ov.classList.add(k); if (m != null) ctl.msg(m, k); if (k === 'bad') setTimeout(() => {if (ov.isConnected && ov.classList.contains('bad')) ctl.clear()}, 1100)},
+    close(){ov.remove(); document.body.classList.remove('pat-open')}
+  };
+  svg.addEventListener('pointerdown', e => {if (locked) return; e.preventDefault(); ctl.clear(); ctl.msg(''); drawing = true; try {svg.setPointerCapture(e.pointerId)} catch (x){} const q = pt(e); add(q); tail = q; paint()});
+  svg.addEventListener('pointermove', e => {if (!drawing) return; e.preventDefault(); const q = pt(e); add(q); tail = q; paint()});
+  const up = () => {if (!drawing) return; drawing = false; tail = null; paint(); if (!seq.length) return; locked = true; o.onDraw(seq.join('-'), ctl)};
+  svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+  ov.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => o.onLink(b.dataset.pl, ctl));
+  document.body.classList.add('pat-open'); ctl.set(o.title, o.sub); return ctl;
+}
+const patLeft = iso => {const m = Math.max(1, Math.ceil((new Date(iso) - Date.now()) / 60000)); return m + ' minute'};
+/* pattern check: kamyabi par drawn pattern (string) wapas, 'pw' = password se kholna, false = band */
+function patCheck(mode){
+  return new Promise(res => {
+    const links = mode === 'gate' ? [['pw', '🔑 Password se kholo'], ['x', 'Band karo']] : mode === 'login' ? [['forgot', 'Pattern bhool gaye?'], ['x', '← Wapas']] : [['x', 'Band karo']];
+    patUI({title:mode === 'verify' ? 'Purana pattern lagayein' : 'Admin pattern lagayein', sub:mode === 'login' ? 'Password sahi hai ✓ — ab apna pattern draw karein' : 'Settings kholne ke liye apna pattern draw karein', links,
+      async onDraw(p, u){
+        u.msg('Check ho raha hai…'); let r;
+        try {const x = await sb.rpc('admin_pattern_check', {p}); r = x.error ? {err:x.error.message} : (x.data || {})} catch (e){r = {err:'Internet nahi mil raha'}}
+        if (r.ok){u.state('ok', '✓ Sahi'); setTimeout(() => {u.close(); res(p)}, 300); return}
+        if (r.err){u.state('bad', r.err); return}
+        if (r.locked_until){u.state('bad', `5 dafa ghalat — ${patLeft(r.locked_until)} baad dobara try karein`); return}
+        u.state('bad', `Ghalat pattern — ${r.left} koshish baqi`);
+      },
+      onLink(id, u){
+        if (id === 'forgot'){u.msg('Pattern bhool gaye hain to developer (Claude) se kahein: "KK admin pattern reset karo" — phir naya pattern bana lein.', 'info'); return}
+        u.close(); res(id === 'pw' ? 'pw' : false);
+      }});
+  });
+}
+/* naya pattern: do dafa draw (tasdeeq). cur = purana pattern (badalte waqt) */
+function patSetup(canSkip, cur){
+  return new Promise(res => {
+    let first = null;
+    const T1 = ['Admin pattern lock banayein', 'Kam az kam 4 dots jor kar apna pattern draw karein. Admin login aur Settings kholne par yehi lagana hoga.'];
+    const ui = patUI({title:T1[0], sub:T1[1], links:canSkip ? [['skip', 'Baad mein']] : [['x', 'Band karo']],
+      async onDraw(p, u){
+        if (p.split('-').length < 4){u.state('bad', 'Kam az kam 4 dots jorein'); return}
+        if (!first){first = p; u.clear(); u.set('Dobara wahi pattern lagayein', 'Tasdeeq ke liye same pattern ek dafa aur draw karein'); u.msg('1 / 2 ✓', 'ok'); return}
+        if (p !== first){first = null; u.state('bad', 'Dono pattern alag the — shuru se dobara banayein'); setTimeout(() => {if (ui) ui.set(T1[0], T1[1])}, 1100); return}
+        u.msg('Save ho raha hai…'); let r;
+        try {const x = await sb.rpc('admin_pattern_set', {p, cur:cur || null}); r = x.error ? {err:x.error.message} : (x.data || {})} catch (e){r = {err:'Internet nahi mil raha'}}
+        if (r.ok){PAT_SET = true; u.state('ok', '✓ Pattern save ho gaya'); toast('🔐 Admin pattern lock lag gaya'); setTimeout(() => {u.close(); res(true); patCard()}, 700)}
+        else {first = null; u.state('bad', r.err || 'Save nahi hua'); setTimeout(() => {if (ui) ui.set(T1[0], T1[1])}, 1100)}
+      },
+      onLink(id, u){u.close(); res(false)}});
+  });
+}
+async function adminGate(){
+  if (await patStatus()){
+    const r = await patCheck('gate');
+    if (r === 'pw') return gate();
+    if (r){adminUnlock = Date.now(); return true}
+    return false;
+  }
+  const ok = await gate();
+  if (ok) setTimeout(() => patOffer(false), 500);
+  return ok;
+}
+async function patOffer(force){
+  if (!isAdm() || (await patStatus())) return;
+  if (!force && Date.now() - st.get('patskip', 0) < 864e5) return;
+  if (!(await patSetup(true))) st.set('patskip', Date.now());
+}
+async function patCard(){
+  const s = $('#patStat'); if (!s) return;
+  const on = await patStatus(true);
+  s.innerHTML = on ? '<span class="ok">🔐 Pattern lock ON hai</span> — admin login aur Settings kholne par pattern lagta hai.' : '<span class="bad">Pattern lock abhi OFF hai</span> — neeche se bana lein.';
+  $('#patSet').textContent = on ? '🔁 Pattern badlo' : '🔐 Pattern banao'; $('#patDel').classList.toggle('hide', !on);
+}
+if ($('#patSet')) $('#patSet').onclick = async () => {
+  if (await patStatus(true)){const cur = await patCheck('verify'); if (!cur) return; await patSetup(false, cur)} else await patSetup(false);
+  patCard();
+};
+if ($('#patDel')) $('#patDel').onclick = async () => {
+  const cur = await patCheck('verify'); if (!cur) return;
+  const x = await sb.rpc('admin_pattern_clear', {cur}); const r = x.error ? {err:x.error.message} : (x.data || {});
+  if (r.ok){PAT_SET = false; toast('Pattern lock hata diya')} else toast(r.err || 'Nahi hua'); patCard();
+};
+document.addEventListener('keydown', e => {if (e.key === 'Escape' && $('#patOv')){const x = $('#patOv [data-pl="x"],#patOv [data-pl="skip"]'); if (x) x.click()}});
+
+/* ---------- 4) Naya Settings page — tiles, ek waqt mein ek hissa ---------- */
+const AS_SEC = [
+  ['act', /Staff activity/i, '👁️', 'Staff activity', 'Kis ne kya dekha — weight, search, AI', '#7c3aed', 'staff'],
+  ['onl', /Active users/i, '🟢', 'Active users', 'Kaun abhi app chala raha hai', '#16a34a', 'staff'],
+  ['stf', /Staff logins/i, '👥', 'Staff logins', 'Naya staff, password, band / chalu', '#2563eb', 'staff'],
+  ['gst', /Guest login/i, '👤', 'Guest login', 'Mehman login on/off aur record', '#0891b2', 'staff'],
+  ['pat', /pattern lock/i, '🔐', 'Pattern lock', 'Admin login ki hifazat', '#111827', 'staff'],
+  ['ntf', /Notifications/i, '🔔', 'Notifications', 'Ghanti mein elaan + phone push', '#d4161c', 'msg'],
+  ['ntc', /Notice/i, '📢', 'Notice', 'Upar chalti patti / popup', '#ea580c', 'msg'],
+  ['rep', /Production reports/i, '📊', 'Production reports', 'Excel upload — weights update', '#059669', 'data'],
+  ['fix', /Weight theek/i, '⚖️', 'Weight theek karo', 'Ghalat weight badlo / chhupao', '#b45309', 'data'],
+  ['oem', /OEM list/i, '🔒', 'OEM list', 'Customer parts edit', '#4b5563', 'data'],
+  ['app', /App settings/i, '⚙️', 'App settings', 'Text, rang, tabs on/off', '#334155', 'look'],
+  ['ads', /Opening ads/i, '🖼️', 'Opening ads + logo', 'Khulte waqt tasveer / video', '#db2777', 'look'],
+  ['tv', /KK TV|Facebook videos/i, '📺', 'KK TV videos', 'Facebook reels ki list', '#1d4ed8', 'look'],
+  ['soc', /Social links/i, '🌐', 'Social links', 'Facebook, WhatsApp, YouTube…', '#0284c7', 'look'],
+  ['az', /AI awaaz/i, '🔊', 'AI awaaz', 'KK AI ki bolne wali awaaz', '#9333ea', 'look'],
+  ['rp', /Problem reports/i, '⚠️', 'Problem reports', 'Staff ke bataye masle', '#dc2626', 'help']];
+const AS_GRP = [['staff', '👥 Staff aur hifazat'], ['msg', '📢 Elaan aur khabar'], ['data', '📦 Data aur weights'], ['look', '🎨 App ki shakal'], ['help', '🛟 Madad']];
+let asCur = '';
+(function asBuild(){
+  const adm = $('.adm'); if (!adm || adm.dataset.v51) return; adm.dataset.v51 = 1;
+  const cards = [...adm.children].filter(c => c.classList.contains('acard'));
+  cards.forEach(c => {const h = c.querySelector('h3'), tt = h ? h.textContent : ''; const m = AS_SEC.find(x => x[1].test(tt)); if (!m) return; c.dataset.sec = m[0];
+    c.insertAdjacentHTML('afterbegin', `<div class="as-bar"><button type="button" class="as-back" aria-label="Wapas">${ic('arrowLeft', 18)}<span>Settings</span></button><span class="as-bi" style="--c:${m[5]}">${m[2]}</span><b>${esc(m[3])}</b></div>`)});
+  const has = k => cards.some(c => c.dataset.sec === k);
+  adm.insertAdjacentHTML('afterbegin', `<div class="as-home" id="asHome">
+    <div class="as-hero"><div class="as-ht"><span class="as-hic">⚙️</span><div><h2 id="asHi">Control room</h2><p>App ki har cheez yahan se — aasaan aur ek jagah</p></div></div>
+      <div class="as-stats"><button type="button" data-go-sec="onl"><b id="asOn">–</b><small>🟢 Abhi online</small></button><button type="button" data-go-sec="act"><b id="asAct">–</b><small>👁️ Aaj activity</small></button><button type="button" data-go-sec="rp"><b id="asRp">–</b><small>⚠️ Masle</small></button><button type="button" data-go-sec="stf"><b id="asSt">–</b><small>👥 Staff</small></button></div>
+      <div class="as-search"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="asQ" type="search" autocomplete="off" placeholder="Kya dhoondna hai? staff, notice, weight, awaaz…"></div></div>
+    ${AS_GRP.map(([g, gl]) => {const items = AS_SEC.filter(x => x[6] === g && has(x[0])); return items.length ? `<div class="as-grp" data-g="${g}"><h4>${gl}</h4><div class="as-tiles">${items.map(x => `<button type="button" class="as-tile" data-go-sec="${x[0]}" style="--c:${x[5]}" data-k="${esc((x[3] + ' ' + x[4]).toLowerCase())}"><span class="as-ti">${x[2]}</span><span class="as-tt"><b>${esc(x[3])}</b><small>${esc(x[4])}</small></span><i class="as-badge hide" data-badge="${x[0]}"></i></button>`).join('')}</div></div>` : ''}).join('')}
+    <div class="note as-none hide" id="asNone">Kuch nahi mila — doosra lafz likhein</div></div>`);
+  const old = adm.querySelector('.adm-head'); if (old) old.classList.add('hide');
+  adm.addEventListener('click', e => {const g = e.target.closest('[data-go-sec]'); if (g){asOpen(g.dataset.goSec); return} if (e.target.closest('.as-back')) asClose()});
+  $('#asQ').oninput = () => {const w = $('#asQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean); let n = 0;
+    $$('#asHome .as-tile').forEach(t => {const c = cards.find(x => x.dataset.sec === t.dataset.goSec), hay = t.dataset.k + ' ' + (c ? c.textContent.toLowerCase() : ''), ok = !w.length || w.every(x => hay.includes(x)); t.classList.toggle('hide', !ok); if (ok) n++});
+    $$('#asHome .as-grp').forEach(g => g.classList.toggle('hide', !g.querySelector('.as-tile:not(.hide)'))); $('#asNone').classList.toggle('hide', !!n)};
+  $('#asQ').onkeydown = e => {if (e.key === 'Enter'){const t = $('#asHome .as-tile:not(.hide)'); if (t) asOpen(t.dataset.goSec)}};
+  addEventListener('popstate', () => {if (asCur) asClose(true)});
+})();
+function asOpen(k){
+  const adm = $('.adm'), c = adm && adm.querySelector(`.acard[data-sec="${k}"]`); if (!c) return;
+  if (!asCur) try {history.pushState({kkas:1}, '')} catch (e){}
+  asCur = k; adm.classList.add('in-sec'); adm.querySelectorAll('.acard').forEach(x => {x.classList.toggle('cur', x === c); if (x === c) x.classList.add('open')});
+  scrollTo({top:0}); if (k === 'act') actReport(); if (k === 'pat') patCard(); if (k === 'onl') online();
+}
+function asClose(fromPop){
+  const adm = $('.adm'); if (!adm || !asCur) return; asCur = ''; adm.classList.remove('in-sec'); adm.querySelectorAll('.acard.cur').forEach(x => x.classList.remove('cur'));
+  if (!fromPop) try {history.back()} catch (e){}
+  scrollTo({top:0}); asStats();
+}
+async function asStats(){
+  if (!isAdm() || !$('#asHome')) return;
+  const hi = String(me.full_name || me.username || '').split(' ')[0]; $('#asHi').textContent = hi ? 'Salam, ' + hi + ' 👋' : 'Control room';
+  const day = new Date(); day.setHours(0, 0, 0, 0);
+  const [p, a, r] = await Promise.all([sb.from('profiles').select('id,role,active,last_seen'), sb.from('activity_log').select('id').gte('at', day.toISOString()).limit(2000), sb.from('problem_reports').select('id,status,kind').neq('kind', 'guest').limit(500)]);
+  const pd = p.data || [], now = Date.now();
+  $('#asOn').textContent = pd.filter(u => u.last_seen && now - new Date(u.last_seen) < 3 * 60000).length;
+  $('#asSt').textContent = pd.filter(u => u.active && u.role !== 'admin').length;
+  $('#asAct').textContent = a.error ? '–' : (a.data || []).length;
+  const rpOpen = (r.data || []).filter(x => x.status !== 'done').length; $('#asRp').textContent = rpOpen;
+  const bd = (k, n) => {const b = $(`#asHome [data-badge="${k}"]`); if (b){b.textContent = n; b.classList.toggle('hide', !n)}};
+  bd('rp', rpOpen); bd('act', actUnread());
+  const pb = $('#asHome [data-badge="pat"]'); if (pb){const on = await patStatus(); pb.textContent = on ? 'ON' : 'OFF'; pb.classList.toggle('off', !on); pb.classList.remove('hide')}
+}
+{const _a = admin; admin = function(){_a(); if (asCur) asClose(); else asStats(); patCard().catch(() => {})}}
 }
