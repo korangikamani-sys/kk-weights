@@ -85,10 +85,17 @@ function setLogo(url){
 }
 setLogo(st.get('logo', ''));
 async function showAd(){
-  const ads = ((await sb.from('ads').select('*').eq('active', true).order('sort')).data || []).filter(x => !/^\[old\]/i.test(x.title || ''));
+  /* v52: ad ki list phone mein yaad, aur ad sirf tab dikhao jab 2 second mein load ho jaye — slow data par app ad ki wajah se na ruke */
+  const getAds = sb.from('ads').select('*').eq('active', true).order('sort').then(r => {const d = (r.data || []).filter(x => !/^\[old\]/i.test(x.title || '')); if (!r.error) st.set('ads', d); return d});
+  const c = st.get('ads', null), ads = c || await Promise.race([getAds, wait(2500).then(() => [])]).catch(() => []);
+  if (c) getAds.catch(() => {});
   if (!ads.length) return;
+  const cn = navigator.connection || {}, slow = cn.saveData || /(^|-)(2g|3g)$/.test(cn.effectiveType || '');
   let i = st.get('adi', 0) % ads.length; st.set('adi', i + 1);
   const a = ads[i], sec = Math.max(2, +(settings.splash.seconds || 5)), box = $('#ad');
+  if (a.kind === 'video' && slow) return;
+  const ready = await Promise.race([new Promise(res => {if (a.kind === 'video'){const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.oncanplay = () => res(true); v.onerror = () => res(false); v.src = a.url} else {const im = new Image(); im.onload = () => res(true); im.onerror = () => res(false); im.src = a.url}}), wait(2000).then(() => false)]);
+  if (!ready) return;
   box.innerHTML = (a.kind === 'video'
     ? `<video src="${esc(a.url)}" autoplay muted playsinline></video>`
     : `<img src="${esc(a.url)}" alt="">`) + `<button class="skip">${esc(t('skip'))}</button><span class="tag">AD</span>`;
@@ -127,7 +134,7 @@ $('#lgForm').onsubmit = async e => {
   } catch (err){$('#lgErr').textContent = err.message || String(err)}
   $('#lgBtn').disabled = false; try {loginText()} catch (x){$('#lgBtn').textContent = 'Login'}
 };
-$('#logout').onclick = async () => {await guestLog('Logout').catch(() => {}); st.set('gname', ''); document.body.classList.remove('guest'); try {if (scRT){sb.removeChannel(scRT); scRT = null} scLoaded = 0} catch (e){} await sb.auth.signOut(); me = null; $('#fab').classList.add('hide'); $('#vfab').classList.add('hide'); $('#ntc').classList.add('hide'); P = []; chConv = null; CI = {}; adminUnlock = 0; oemUnlock = 0; OEM = []; tvStop(); loginText(); $('#lgErr').textContent = ''; $('#app').classList.add('hide'); $('#login').classList.remove('hide')};
+$('#logout').onclick = async () => {st.set('me', null); await guestLog('Logout').catch(() => {}); st.set('gname', ''); document.body.classList.remove('guest'); try {if (scRT){sb.removeChannel(scRT); scRT = null} scLoaded = 0} catch (e){} await sb.auth.signOut(); me = null; $('#fab').classList.add('hide'); $('#vfab').classList.add('hide'); $('#ntc').classList.add('hide'); P = []; chConv = null; CI = {}; adminUnlock = 0; oemUnlock = 0; OEM = []; tvStop(); loginText(); $('#lgErr').textContent = ''; $('#app').classList.add('hide'); $('#login').classList.remove('hide')};
 
 /* admin area asks for the password again (valid 20 minutes) */
 function gate(gh, gp){
@@ -147,13 +154,35 @@ function gate(gh, gp){
   });
 }
 
-async function enter(withAd, goAdmin){
-  const {data:{session}} = await kkTimeout(sb.auth.getSession(), 15000, 'Server se connect nahi hua — internet check karein');
-  if (!session){hideSplash(); $('#login').classList.remove('hide'); return}
-  const pr = await sb.from('profiles').select('*').eq('id', session.user.id).single();
+/* v52 SLOW DATA FIX: pichli dafa ka profile + settings phone mein rakho, app foran kholo, internet wala check peeche chalta rahe */
+async function enter(withAd, goAdmin, boot){
+  const cMe = st.get('me', null), cSet = st.get('settings', null);
+  const sessP = sb.auth.getSession().then(r => r.data.session);
+  let session, quick = false;
+  if (cMe && cSet && !goAdmin){
+    session = await Promise.race([sessP, wait(2500).then(() => undefined)]);
+    if (session === undefined) quick = !!boot;               // internet slow: pichli copy se khol do
+    else if (session && session.user.id === cMe.id) quick = true;
+    if (session === undefined && !quick) session = await kkTimeout(sessP, 15000, 'Server se connect nahi hua — internet check karein');
+  } else session = await kkTimeout(sessP, 15000, 'Server se connect nahi hua — internet check karein');
+  if (!quick && !session){hideSplash(); $('#login').classList.remove('hide'); return}
+  const fresh = (async () => {
+    const s = session || await sessP; if (!s) return {gone:true};
+    const [p, r] = await Promise.all([sb.from('profiles').select('*').eq('id', s.user.id).single(), sb.from('settings').select('*')]);
+    if (p.data) st.set('me', p.data); if (r.data && r.data.length) st.set('settings', r.data);
+    return {p, r};
+  })();
+  let pr, sres;
+  if (quick){
+    pr = {data:{...cMe}}; sres = {data:cSet};
+    fresh.then(f => {   // peeche se check: account band ho gaya ho to bahar nikalo, settings naye hon to laga do
+      if (f.gone || (f.p.data && !f.p.data.active)){st.set('me', null); $('#logout').onclick().then(() => {$('#lgErr').textContent = f.gone ? '' : t('off')}); return}
+      if (f.r.data){for (const x of f.r.data) settings[x.k] = x.v; try {applyApp(); social(); notice(true)} catch (e){}}
+      if (f.p.data && me && f.p.data.role !== me.role){me.role = f.p.data.role; $$('.adm-only').forEach(e => e.classList.toggle('hide', me.role !== 'admin'))}
+    }).catch(() => {});
+  } else {const f = await kkTimeout(fresh, 20000, 'Internet slow hai — dobara try karein'); if (f.gone){hideSplash(); $('#login').classList.remove('hide'); return} pr = f.p; sres = f.r}
   if (!pr.data || !pr.data.active){const g = pr.data && pr.data.username === CFG.GUEST_USER; await sb.auth.signOut(); hideSplash(); $('#login').classList.remove('hide'); $('#lgErr').textContent = g ? GUEST_OFF : t('off'); return}
   me = pr.data; if (isGuest()){const gn = st.get('gname', ''); if (!gn){await sb.auth.signOut(); me = null; hideSplash(); $('#login').classList.remove('hide'); return} me.full_name = gn + ' (Guest)'} document.body.classList.toggle('guest', isGuest()); ping(true);
-  const sres = await sb.from('settings').select('*');
   for (const r of sres.data || []) settings[r.k] = r.v;
   applyApp();
   if (settings.splash.logo){st.set('logo', settings.splash.logo); setLogo(settings.splash.logo)}
@@ -161,8 +190,8 @@ async function enter(withAd, goAdmin){
   if (withAd) await showAd();
   $('#app').classList.remove('hide');
   $$('.adm-only').forEach(e => e.classList.toggle('hide', me.role !== 'admin')); $('#vfab').classList.remove('hide');
-  savePL(); social(); notice(true); lang(); const v0 = goAdmin ? 'a' : st.get('view', 'w'), ph = matchMedia('(max-width: 760px)').matches; view('h'); if (goAdmin) view('a'); if (!hiddenV('sc')) setTimeout(() => scLoad(true).catch(() => {}), 1500); setTimeout(() => tourStart(false), 2500); setTimeout(() => micPrompt(false).catch(() => {}), 4000); {const qv = new URLSearchParams(location.search).get('view'); if (qv && !goAdmin){history.replaceState(null, '', location.pathname); view(qv)}}
-  load(); if (!isGuest()) chatLoad();
+  savePL(); social(); notice(true); lang(); const v0 = goAdmin ? 'a' : st.get('view', 'w'), ph = matchMedia('(max-width: 760px)').matches; view('h'); if (goAdmin) view('a'); if (!hiddenV('sc')) setTimeout(() => scLoad(true).catch(() => {}), 4000); setTimeout(() => tourStart(false), 2500); setTimeout(() => micPrompt(false).catch(() => {}), 4000); {const qv = new URLSearchParams(location.search).get('view'); if (qv && !goAdmin){history.replaceState(null, '', location.pathname); view(qv)}}
+  load(); if (!isGuest()) setTimeout(chatLoad, 1500);
 }
 
 /* ---------- products ---------- */
@@ -1995,7 +2024,7 @@ window.KK_tour = () => tourStart(true);
 
 /* ---------- boot ---------- */
 lang();
-(async () => {await wait(1200); try {await kkTimeout(enter(true), 25000, 'Internet slow hai')} catch (e){kkStuck(e && e.message)}})();
+(async () => {await wait(st.get('me', null) ? 700 : 300); try {await kkTimeout(enter(true, false, true), 25000, 'Internet slow hai')} catch (e){kkStuck(e && e.message)}})();
 /* splash par kabhi na atke: 20s baad bhi splash ho to rasta do */
 function kkStuck(msg){
   try {hideSplash(); $('#ad').classList.add('hide')} catch (x){}
@@ -2004,7 +2033,7 @@ function kkStuck(msg){
   $('#login').classList.remove('hide'); $('#lgErr').innerHTML = `${esc(msg || 'App load nahi hui')} — <button type="button" class="mini" onclick="location.reload()">↻ Dobara kholo</button>`;
 }
 setTimeout(() => {const sp = $('#splash'); if (sp && !sp.classList.contains('hide')) kkStuck('Load hone mein der ho gayi')}, 20000);
-if ('serviceWorker' in navigator && !window.KK_MOCK){navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r => {try {r.update()} catch (e){} }).catch(() => {});
+if ('serviceWorker' in navigator && !window.KK_MOCK){const hadSW = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => {if (hadSW && !me && !sessionStorage.getItem('kkUpd')){sessionStorage.setItem('kkUpd', 1); location.reload()}}); navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r => {try {r.update()} catch (e){} }).catch(() => {});
 }
 
 
@@ -2255,7 +2284,8 @@ document.addEventListener('visibilitychange', () => {if (!document.hidden && me)
 const KK_FEATS = [
   {key:'v49-voice', icon:'🎤', title:'Chat mein Voice Message', body:'Ab likhne ki zaroorat nahi — chat mein mic 🎤 dabayein, bolein aur ➤ dabakar bhej dein (✕ se cancel). iPhone, Android aur PC sab par chalta hai.', view:'c'},
   {key:'v49-panel', icon:'🔔', title:'Notification panel aa gaya', body:'Upar ghanti 🔔 dabayein — har zaroori notice, naya feature aur update yahan milega. Phone pe notification ON kar lein taake koi khabar miss na ho.', view:'ntf'},
-  {key:'v49-iphone-mic', icon:'🎙️', title:'iPhone par KK AI mic theek ho gaya', body:'iPhone par KK AI se bol kar poochna ab theek chalta hai. Pehli dafa mic dabane par "Allow" karein — awaaz seedha AI tak jayegi.', view:'ai'}
+  {key:'v49-iphone-mic', icon:'🎙️', title:'iPhone par KK AI mic theek ho gaya', body:'iPhone par KK AI se bol kar poochna ab theek chalta hai. Pehli dafa mic dabane par "Allow" karein — awaaz seedha AI tak jayegi.', view:'ai'},
+  {key:'v52-fast', icon:'⚡', title:'App ab data par tez khulti hai', body:'Mobile data par bhi app ab foran khulti hai — weights pichli dafa ki copy se turant dikhte hain aur naya data peeche se update ho jata hai. Agar kabhi purana lage to thori der ruk kar dobara kholein.', view:'w'}
 ];
 async function ntAuto(){
   if (!me || me.role !== 'admin' || ntAuto.done) return; ntAuto.done = 1;
