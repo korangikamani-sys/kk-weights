@@ -155,20 +155,27 @@ function gate(gh, gp){
 }
 
 /* v52 SLOW DATA FIX: pichli dafa ka profile + settings phone mein rakho, app foran kholo, internet wala check peeche chalta rahe */
+/* v53 OFFLINE: internet na ho to login token refresh fail hota hai — us ko "logout" na samjho, phone ki copy se app kholo */
+const OFF = 'offline';
+const isNet = e => !navigator.onLine || /fetch|network|load failed|timeout|retryable|offline/i.test(((e && (e.name + ' ' + e.message)) || '') + '') || (e && e.status === 0);
 async function enter(withAd, goAdmin, boot){
   const cMe = st.get('me', null), cSet = st.get('settings', null);
-  const sessP = sb.auth.getSession().then(r => r.data.session);
+  const sessP = (navigator.onLine === false ? Promise.resolve({data:{session:null}, error:{message:'offline'}}) : sb.auth.getSession())
+    .then(r => r.data.session || (r.error && isNet(r.error) ? OFF : null), e => isNet(e) ? OFF : null);
   let session, quick = false;
   if (cMe && cSet && !goAdmin){
     session = await Promise.race([sessP, wait(2500).then(() => undefined)]);
     if (session === undefined) quick = !!boot;               // internet slow: pichli copy se khol do
+    else if (session === OFF){quick = true; session = undefined}   // internet nahi: pichli copy se khol do
     else if (session && session.user.id === cMe.id) quick = true;
     if (session === undefined && !quick) session = await kkTimeout(sessP, 15000, 'Server se connect nahi hua — internet check karein');
   } else session = await kkTimeout(sessP, 15000, 'Server se connect nahi hua — internet check karein');
+  if (session === OFF){hideSplash(); $('#login').classList.remove('hide'); $('#lgErr').textContent = 'Internet nahi hai — pehli dafa login ke liye internet zaroori hai. Ek dafa login ke baad app offline bhi chalegi.'; return}
   if (!quick && !session){hideSplash(); $('#login').classList.remove('hide'); return}
   const fresh = (async () => {
-    const s = session || await sessP; if (!s) return {gone:true};
+    const s = session || await sessP; if (s === OFF) throw new Error(OFF); if (!s) return {gone:true};
     const [p, r] = await Promise.all([sb.from('profiles').select('*').eq('id', s.user.id).single(), sb.from('settings').select('*')]);
+    if (!p.data && p.error && isNet(p.error)) throw new Error(OFF);
     if (p.data) st.set('me', p.data); if (r.data && r.data.length) st.set('settings', r.data);
     return {p, r};
   })();
@@ -210,8 +217,8 @@ async function load(){
   if (cache && !P.length){P = cache.map((r, i) => prep({...r, i}, r.name + ' ' + r.grp, r.name)); chips(); list(); rlist()}
   try {
     const d = await fetchAll(() => sb.from('products').select('key,name,grp,weight,made,fixed,last_made,runs,runs_6m,made_3m,made_6m,made_12m,basis,basis_recent').order('made', {ascending:false}));
-    loaded = true; st.set('products', d); P = d.map((r, i) => prep({...r, weight:+r.weight, made:+r.made, made_3m:+r.made_3m, made_6m:+r.made_6m, made_12m:+r.made_12m, i}, r.name + ' ' + r.grp, r.name)); chips(); list(); rlist();
-  } catch (e){if (!P.length) $('#list').innerHTML = `<div class="empty">Data load nahi hua — internet check karein.</div>`}
+    loaded = true; st.set('products', d); st.set('pt', Date.now()); if (!lLoaded && !st.get('loose', null)) setTimeout(() => fetchAll(() => sb.from('loose_items').select('key,base,patti,ord,grp,weight,pcs,pcs_6m,runs,last_made').order('pcs', {ascending:false})).then(x => st.set('loose', x)).catch(() => {}), 3000); P = d.map((r, i) => prep({...r, weight:+r.weight, made:+r.made, made_3m:+r.made_3m, made_6m:+r.made_6m, made_12m:+r.made_12m, i}, r.name + ' ' + r.grp, r.name)); chips(); list(); rlist();
+  } catch (e){offBar(); if (!P.length) $('#list').innerHTML = `<div class="empty">${navigator.onLine === false ? 'Internet nahi hai — ek dafa internet par app kholein, phir weights offline bhi milenge.' : 'Data load nahi hua — internet check karein.'}</div>`}
 }
 function chips(){
   hstats();
@@ -2022,6 +2029,24 @@ function tourStart(force){
 }
 window.KK_tour = () => tourStart(true);
 
+/* ---------- v53 offline mode ---------- */
+function offBar(){
+  let b = $('#offBar'); const off = navigator.onLine === false;
+  if (!b){b = document.createElement('div'); b.id = 'offBar'; b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:max(8px,env(safe-area-inset-top));z-index:60;background:#111;color:#fff;border-radius:99px;padding:8px 16px;font:600 13px/1.3 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);display:none;align-items:center;gap:8px;max-width:92vw;text-align:center;pointer-events:none'; document.body.appendChild(b)}
+  b.innerHTML = '<span style="width:8px;height:8px;border-radius:50%;background:#f5a524;flex:none"></span>Offline — phone mein save weights dikh rahe hain' + (st.get('pt', 0) ? ' (' + new Date(st.get('pt', 0)).toLocaleDateString('en-GB', {day:'numeric', month:'short'}) + ' tak ke)' : '');
+  b.style.display = off ? 'flex' : 'none';
+}
+addEventListener('offline', offBar);
+addEventListener('online', async () => {
+  offBar(); if (!me) return; toast('Internet wapis aa gaya — data update ho raha hai');
+  try {const r = await sb.auth.getSession(); const s = r.data.session;
+    if (!s && !(r.error && isNet(r.error))){st.set('me', null); return $('#logout').onclick()}
+    if (s){const p = await sb.from('profiles').select('*').eq('id', s.user.id).single(); if (p.data){st.set('me', p.data); if (!p.data.active){st.set('me', null); await $('#logout').onclick(); $('#lgErr').textContent = t('off'); return}}}
+  } catch (e){}
+  loaded = false; lLoaded = false; load(); if (!isGuest()) try {chatLoad()} catch (e){}
+});
+setTimeout(offBar, 400);
+
 /* ---------- boot ---------- */
 lang();
 (async () => {await wait(st.get('me', null) ? 700 : 300); try {await kkTimeout(enter(true, false, true), 25000, 'Internet slow hai')} catch (e){kkStuck(e && e.message)}})();
@@ -2285,7 +2310,8 @@ const KK_FEATS = [
   {key:'v49-voice', icon:'🎤', title:'Chat mein Voice Message', body:'Ab likhne ki zaroorat nahi — chat mein mic 🎤 dabayein, bolein aur ➤ dabakar bhej dein (✕ se cancel). iPhone, Android aur PC sab par chalta hai.', view:'c'},
   {key:'v49-panel', icon:'🔔', title:'Notification panel aa gaya', body:'Upar ghanti 🔔 dabayein — har zaroori notice, naya feature aur update yahan milega. Phone pe notification ON kar lein taake koi khabar miss na ho.', view:'ntf'},
   {key:'v49-iphone-mic', icon:'🎙️', title:'iPhone par KK AI mic theek ho gaya', body:'iPhone par KK AI se bol kar poochna ab theek chalta hai. Pehli dafa mic dabane par "Allow" karein — awaaz seedha AI tak jayegi.', view:'ai'},
-  {key:'v52-fast', icon:'⚡', title:'App ab data par tez khulti hai', body:'Mobile data par bhi app ab foran khulti hai — weights pichli dafa ki copy se turant dikhte hain aur naya data peeche se update ho jata hai. Agar kabhi purana lage to thori der ruk kar dobara kholein.', view:'w'}
+  {key:'v52-fast', icon:'⚡', title:'App ab data par tez khulti hai', body:'Mobile data par bhi app ab foran khulti hai — weights pichli dafa ki copy se turant dikhte hain aur naya data peeche se update ho jata hai. Agar kabhi purana lage to thori der ruk kar dobara kholein.', view:'w'},
+  {key:'v53-offline', icon:'📴', title:'App ab bina internet bhi chalti hai', body:'Ek dafa internet par login karne ke baad app offline bhi khulti hai — weights, loose items, patti aur flat bar calculator sab chalenge. Upar "Offline" likha aaye to data pichli dafa ka hai; internet aate hi khud update ho jayega. Chat, stock aur supply chain ke liye internet zaroori hai.', view:'w'}
 ];
 async function ntAuto(){
   if (!me || me.role !== 'admin' || ntAuto.done) return; ntAuto.done = 1;

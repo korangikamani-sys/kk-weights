@@ -1,8 +1,8 @@
 /* App shell cache — change V on every update so phones get the new version
    v52: SLOW DATA FIX — app ab phone ki memory (cache) se foran khulti hai, naya version peeche se download hota hai.
    Pehle har dafa poori app (≈700KB) internet se mangwai jati thi, is liye data par der lagti thi. */
-const V='kk-v52',Q='?v=52',FONTS='kk-fonts',MEDIA='kk-media';
-const SHELL=['./','./index.html','./style.css'+Q,'./app.js'+Q,'./kkparse.js'+Q,'./config.js'+Q,'./supabase.min.js'+Q,'./manifest.json?v=2','./icon-192.png?v=2','./icon-512.png','./icon-maskable.png','./apple-touch-icon.png?v=2','./logo-black.png','./logo-white.png','./logo-base.png','./logo-red.png'];
+const V='kk-v53',Q='?v=53',FONTS='kk-fonts',MEDIA='kk-media';
+const SHELL=['./','./index.html','./style.css'+Q,'./app.js'+Q,'./kkparse.js'+Q,'./config.js'+Q,'./supabase.min.js'+Q,'./manifest.json?v=2','./icon-192.png?v=2','./icon-512.png','./icon-maskable.png','./apple-touch-icon.png?v=2','./logo-black.png','./logo-white.png','./logo-base.png','./logo-red.png','./prod/k1.webp','./prod/k2.webp','./prod/k3.webp','./prod/k4.webp','./prod/k5.webp','./prod/k6.webp','./prod/k7.webp','./prod/k8.webp','./prod/k9.webp','./prod/k10.webp','./prod/k11.webp','./prod/k12.webp','./prod/k13.webp','./prod/k14.webp'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(SHELL.map(u=>c.add(new Request(u,{cache:'reload'})).catch(()=>{})))));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x!==FONTS&&x!==MEDIA).map(x=>caches.delete(x)))));self.clients.claim()});
 const put=(name,req,res)=>{if(res&&(res.ok||res.type==='opaque'))caches.open(name).then(c=>c.put(req,res)).catch(()=>{});return res};
