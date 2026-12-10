@@ -114,7 +114,7 @@ function loginText(){
   $$('#lgRole button').forEach(b => b.classList.toggle('on', b.dataset.r === loginRole));
   $('#lgTitle').textContent = t('lgt'); $('#lgSub').textContent = t(loginRole === 'admin' ? 'alg' : 'lgs');
   $('#lgBtn').textContent = t('login');
-  const pb = $('#lgPat'); if (pb) pb.classList.toggle('hide', !(loginRole === 'admin' && st.get('pdev', '')));
+  const pv = !(loginRole === 'admin' && st.get('pdev', '')); ['#lgPat', '#lgOr'].forEach(x => {const e = $(x); if (e) e.classList.toggle('hide', pv)});
 }
 $$('#lgRole button').forEach(b => b.onclick = () => {loginRole = b.dataset.r; $('#lgErr').textContent = ''; loginText(); if (loginRole === 'admin' && st.get('pdev', '')) patLogin()});
 /* v54: admin pattern se login — sirf us phone/PC par jahan ek dafa password se admin login ho chuka ho */
@@ -141,6 +141,7 @@ function patLogin(){
     onLink(id, u){u.close(); setTimeout(() => $('#lgPass').focus(), 50)}});
 }
 if ($('#lgPat')) $('#lgPat').onclick = patLogin;
+if ($('#lgEye')) $('#lgEye').onclick = () => {const i = $('#lgPass'), on = i.type === 'password'; i.type = on ? 'text' : 'password'; $('#lgEye').classList.toggle('on', on)};
 $('#lgForm').onsubmit = async e => {
   e.preventDefault(); $('#lgErr').textContent = ''; $('#lgBtn').disabled = true;
   const email = toEmail($('#lgUser').value), password = $('#lgPass').value;
@@ -2499,7 +2500,7 @@ function patUI(o){
   document.querySelectorAll('#patOv').forEach(x => x.remove());
   const P9 = [...Array(9)].map((_, i) => ({n:i + 1, x:50 + (i % 3) * 100, y:50 + Math.floor(i / 3) * 100}));
   document.body.insertAdjacentHTML('beforeend', `<div class="pat-ov" id="patOv" role="dialog" aria-modal="true"><div class="pat-card">
-    <img class="pat-logo" src="logo-white.png" alt="Korangi Kamani"><div class="pat-lock">🔐</div><h2 id="patT"></h2><p id="patS"></p>
+    <img class="pat-logo" src="logo-white.png" alt="Korangi Kamani"><div class="pat-lock">🔒 ADMIN SECURE</div><h2 id="patT"></h2><p id="patS"></p>
     <div class="pat-pad" id="patPad"><svg viewBox="0 0 300 300" aria-label="Pattern"><polyline id="patLine" points="" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>${P9.map(p => `<g class="pat-dot" data-n="${p.n}"><circle class="pat-ring" cx="${p.x}" cy="${p.y}" r="27"/><circle class="pat-core" cx="${p.x}" cy="${p.y}" r="9"/></g>`).join('')}</svg></div>
     <div class="pat-msg" id="patM"></div><div class="pat-links">${(o.links || []).map(([id, l]) => `<button type="button" data-pl="${id}">${l}</button>`).join('')}</div></div></div>`);
   const ov = $('#patOv'), svg = ov.querySelector('svg'), line = $('#patLine');

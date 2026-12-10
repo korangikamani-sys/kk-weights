@@ -15,7 +15,7 @@
 <!-- v52: fonts ab page ko rokte nahi (slow data par app pehle khulti hai, font baad mein aata hai) -->
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@500;700&display=swap"></noscript>
-<link rel="stylesheet" href="style.css?v=54">
+<link rel="stylesheet" href="style.css?v=55">
 </head>
 <body>
 
@@ -29,13 +29,15 @@
     <span class="lgo"><img class="lk" src="logo-black.png" alt="Korangi Kamani"><img class="lw" src="logo-white.png" alt="Korangi Kamani"></span>
     <div class="seg lgseg" id="lgRole"><button type="button" data-r="staff" class="on tx" data-t="rstaff"></button><button type="button" data-r="admin" class="tx" data-t="radmin"></button></div>
     <h1 class="tx" id="lgTitle"></h1><p class="tx" id="lgSub"></p>
-    <label class="tx" data-t="user"></label><input id="lgUser" autocomplete="username" autocapitalize="off" required>
+    <label class="tx" data-t="user"></label><div class="fld"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><input id="lgUser" autocomplete="username" autocapitalize="off" required></div>
     <div style="height:12px"></div>
-    <label class="tx" data-t="pass"></label><input id="lgPass" type="password" autocomplete="current-password" required minlength="6">
+    <label class="tx" data-t="pass"></label><div class="fld"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><input id="lgPass" type="password" autocomplete="current-password" required minlength="6"><button type="button" class="eye" id="lgEye" aria-label="Password dikhao"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
     <div class="err tx" id="lgErr"></div>
     <button class="btn full tx" id="lgBtn" type="submit"></button>
-    <button class="btn full hide" id="lgPat" type="button" style="margin-top:10px;background:#111;color:#fff">🔐 Pattern se login</button>
+    <div class="lg-or hide" id="lgOr"><span>ya</span></div>
+    <button class="btn full hide" id="lgPat" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="19" r="2"/><path d="M5 5h7l7 0M12 5v7M12 12l7 7"/></svg>Pattern se login</button>
     <button class="btn ghost full tx" id="lgGuest" type="button" style="margin-top:10px">👤 Guest login</button>
+    <div class="lg-foot"><b>Mazboot steel. Mazboot bharosa.</b><small>© Korangi Kamani · Gaziani Engineering</small></div>
   </form>
 </section>
 
@@ -356,9 +358,9 @@ var b=document.createElement('div');b.style.cssText='position:fixed;left:16px;ri
 b.innerHTML='App khulne mein masla aa raha hai.<br><small style="opacity:.7;word-break:break-word">'+(errs.slice(0,3).join(' | ').replace(/</g,'&lt;')||'koi error nahi')+'</small><br><button style="margin-top:10px;background:#d4161c;color:#fff;border:0;border-radius:12px;padding:12px 22px;font-weight:700;font-size:15px" onclick="window.kkClean()">↻ Dobara kholo</button>';
 document.body.appendChild(b)},12000)})();
 </script>
-<script src="config.js?v=54"></script>
-<script src="kkparse.js?v=54"></script>
-<script src="supabase.min.js?v=54"></script>
-<script src="app.js?v=54"></script>
+<script src="config.js?v=55"></script>
+<script src="kkparse.js?v=55"></script>
+<script src="supabase.min.js?v=55"></script>
+<script src="app.js?v=55"></script>
 </body>
 </html>
