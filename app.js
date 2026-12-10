@@ -114,8 +114,33 @@ function loginText(){
   $$('#lgRole button').forEach(b => b.classList.toggle('on', b.dataset.r === loginRole));
   $('#lgTitle').textContent = t('lgt'); $('#lgSub').textContent = t(loginRole === 'admin' ? 'alg' : 'lgs');
   $('#lgBtn').textContent = t('login');
+  const pb = $('#lgPat'); if (pb) pb.classList.toggle('hide', !(loginRole === 'admin' && st.get('pdev', '')));
 }
-$$('#lgRole button').forEach(b => b.onclick = () => {loginRole = b.dataset.r; $('#lgErr').textContent = ''; loginText()});
+$$('#lgRole button').forEach(b => b.onclick = () => {loginRole = b.dataset.r; $('#lgErr').textContent = ''; loginText(); if (loginRole === 'admin' && st.get('pdev', '')) patLogin()});
+/* v54: admin pattern se login — sirf us phone/PC par jahan ek dafa password se admin login ho chuka ho */
+async function patRegister(){
+  try {if (!me || me.role !== 'admin' || isGuest() || st.get('pdev', '')) return; if (!(await patStatus(true))) return;
+    const r = await sb.rpc('admin_device_register', {dev:devName()}); if (r.data) st.set('pdev', r.data)} catch (e){}
+}
+function patLogin(){
+  const dk = st.get('pdev', ''); if (!dk) return;
+  patUI({title:'Pattern se admin login', sub:'Apna admin pattern draw karein — password ki zaroorat nahi', links:[['x', '🔑 Password se login']],
+    async onDraw(p, u){
+      u.msg('Check ho raha hai…'); let r;
+      try {const x = await sb.functions.invoke('kk-pattern-login', {body:{device_key:dk, pattern:p}}); r = x.data || {err:(x.error && x.error.message) || 'Server jawab nahi de raha'}} catch (e){r = {err:'Internet nahi mil raha'}}
+      if (r.ok){
+        const v = await sb.auth.verifyOtp({token_hash:r.token_hash, type:'magiclink'});
+        if (v.error){u.state('bad', 'Login nahi hua — dobara try karein'); return}
+        u.state('ok', '✓ Sahi'); adminUnlock = Date.now();
+        setTimeout(async () => {u.close(); try {await enter(true, true)} catch (e){$('#lgErr').textContent = e.message}}, 300); return;
+      }
+      if (r.err){if (/register/i.test(r.err)){st.set('pdev', ''); loginText()} u.state('bad', r.err); return}
+      if (r.locked_until){u.state('bad', `5 dafa ghalat — ${patLeft(r.locked_until)} baad dobara try karein`); return}
+      u.state('bad', `Ghalat pattern — ${r.left} koshish baqi`);
+    },
+    onLink(id, u){u.close(); setTimeout(() => $('#lgPass').focus(), 50)}});
+}
+if ($('#lgPat')) $('#lgPat').onclick = patLogin;
 $('#lgForm').onsubmit = async e => {
   e.preventDefault(); $('#lgErr').textContent = ''; $('#lgBtn').disabled = true;
   const email = toEmail($('#lgUser').value), password = $('#lgPass').value;
@@ -199,6 +224,7 @@ async function enter(withAd, goAdmin, boot){
   $$('.adm-only').forEach(e => e.classList.toggle('hide', me.role !== 'admin')); $('#vfab').classList.remove('hide');
   savePL(); social(); notice(true); lang(); const v0 = goAdmin ? 'a' : st.get('view', 'w'), ph = matchMedia('(max-width: 760px)').matches; view('h'); if (goAdmin) view('a'); if (!hiddenV('sc')) setTimeout(() => scLoad(true).catch(() => {}), 4000); setTimeout(() => tourStart(false), 2500); setTimeout(() => micPrompt(false).catch(() => {}), 4000); {const qv = new URLSearchParams(location.search).get('view'); if (qv && !goAdmin){history.replaceState(null, '', location.pathname); view(qv)}}
   load(); if (!isGuest()) setTimeout(chatLoad, 1500);
+  if (me.role === 'admin') setTimeout(patRegister, 3000);
 }
 
 /* ---------- products ---------- */
@@ -2529,7 +2555,7 @@ function patSetup(canSkip, cur){
         if (p !== first){first = null; u.state('bad', 'Dono pattern alag the — shuru se dobara banayein'); setTimeout(() => {if (ui) ui.set(T1[0], T1[1])}, 1100); return}
         u.msg('Save ho raha hai…'); let r;
         try {const x = await sb.rpc('admin_pattern_set', {p, cur:cur || null}); r = x.error ? {err:x.error.message} : (x.data || {})} catch (e){r = {err:'Internet nahi mil raha'}}
-        if (r.ok){PAT_SET = true; u.state('ok', '✓ Pattern save ho gaya'); toast('🔐 Admin pattern lock lag gaya'); setTimeout(() => {u.close(); res(true); patCard()}, 700)}
+        if (r.ok){PAT_SET = true; st.set('pdev', ''); setTimeout(patRegister, 800); u.state('ok', '✓ Pattern save ho gaya'); toast('🔐 Admin pattern lock lag gaya'); setTimeout(() => {u.close(); res(true); patCard()}, 700)}
         else {first = null; u.state('bad', r.err || 'Save nahi hua'); setTimeout(() => {if (ui) ui.set(T1[0], T1[1])}, 1100)}
       },
       onLink(id, u){u.close(); res(false)}});
