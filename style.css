@@ -1577,3 +1577,30 @@ body.guest #ntfBtn,body.guest #drNtfP{display:none!important}
 #login .seg.lgseg{background:#ffffff0a!important;border:1px solid #ffffff12;box-shadow:none}
 #login .seg.lgseg button{background:transparent!important;color:#9ca3af!important;box-shadow:none!important}
 #login .seg.lgseg button.on{background:linear-gradient(135deg,#ef3b42,#b3121a)!important;color:#fff!important;box-shadow:0 8px 20px #c4161c55!important}
+
+/* ===== v56 UI refresh: fonts app ke andar (offline bhi), wazan bara aur saaf, chhota text bara ===== */
+@font-face{font-family:'Plus Jakarta Sans';src:url(jakarta.woff2) format('woff2');font-weight:200 800;font-display:swap}
+@font-face{font-family:'Barlow Condensed';src:url(barlow-600.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:'Barlow Condensed';src:url(barlow-700.woff2) format('woff2');font-weight:700 800;font-display:swap}
+:root{--mut:light-dark(#565e6b,#a2abb8);--redT:light-dark(#c4141a,#ff6a6e)}
+#list .pc .w b,.rr .rw b,.lrw b,.vw b,.tot b,.big .v,.hm-n{font-family:'Barlow Condensed','Plus Jakarta Sans',sans-serif!important;font-weight:700!important;letter-spacing:0!important;font-variant-numeric:tabular-nums}
+.big .v{font-size:76px}.tot b{font-size:40px}.hm-n{font-size:38px}
+.sc-tabs button.on,.sc-me button.on,.sc-locs button.on,.bnav button.on,.bnav .on span{color:var(--redT)!important}
+.sc-node>em{background:#b3121a!important;color:#fff!important;font-size:12px!important}
+@media(max-width:760px){
+  #list .pc .w b{font-size:27px!important}.rr .rw b{font-size:26px!important}.lrw b{font-size:24px!important}
+  #list .pc .w b small,.rr .rw b small{font-size:14px!important}
+  .pc .g,.rm .g,.lh .g,.rr .rm .rs,.rr .rm .rs b,.rr .rw span,.hp-r .hp-tag,.stats>span,.stats>span b,.chip small,.sc-me>small,.sc-node small,.sc-link small,.bnav button span,.hm-foot{font-size:12px!important}
+  .pc .g,.rm .g,.lh .g{letter-spacing:.3px!important}
+  .pc .addp,.rr .addp{width:44px!important;height:44px!important;border-radius:14px!important;font-size:20px}
+  .chip{min-height:44px;border-radius:14px}.chips{padding-inline:max(4vw,16px)!important;scroll-padding-inline:max(4vw,16px)}
+  .seg button,.sc-tabs button{min-height:44px}
+  .appbar .avatar{width:42px!important;height:42px!important}
+  .sbox .qmic{width:44px!important;height:44px!important}
+  body{word-spacing:.07em}
+  .rr{padding-right:62px!important}.rr .addp{right:8px!important}
+  #list .pc .addp{width:44px!important;height:44px!important;border-radius:13px!important;font-size:20px!important}#list .pc{padding-block:9px!important}
+  #list .pc .g,.hero .stats span,.hero .stats span b,.sc-node small{font-size:12px!important}#list .pc .g{letter-spacing:.3px}
+  .seg button{min-height:44px!important}
+  .sbox .qmic,#qmic{width:44px!important;height:44px!important;font-size:0}
+}
